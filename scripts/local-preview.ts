@@ -49,6 +49,11 @@ function createPreviewData(now = new Date()): AppData {
   const inTwoDays = addDays(now, 2);
   const nextWeek = addDays(now, 7);
   const yesterday = addDays(now, -1);
+  const yesterdayDate = new Date(`${yesterday}T12:00:00`);
+  const reviewWeek = addDays(
+    yesterdayDate,
+    -((yesterdayDate.getDay() + 6) % 7),
+  );
 
   return appDataSchema.parse({
     version: 8,
@@ -57,7 +62,7 @@ function createPreviewData(now = new Date()): AppData {
         task(
           'preview-today-review',
           'Разобрать комментарии к макету\nПроверить время и состояния наведения',
-          { color: 'blue' },
+          { projectId: 'preview-backlog-work' },
         ),
         task(
           'preview-today-sql',
@@ -74,7 +79,7 @@ function createPreviewData(now = new Date()): AppData {
         ),
         task('preview-today-call', 'Позвонить в танцевальную студию', {
           plannedStart: '15:00',
-          color: 'yellow',
+          projectId: 'preview-backlog-personal',
         }),
         task('preview-today-shopping', 'Прогулка и продукты'),
         task('preview-backlog-book', 'Выбрать книгу на сентябрь'),
@@ -185,11 +190,27 @@ function createPreviewData(now = new Date()): AppData {
         color: 'red',
       },
     ],
+    reviews: [
+      {
+        id: 'preview-week-review',
+        period: { kind: 'week', key: reviewWeek },
+        status: 'completed',
+        results: [],
+        goalSnapshot: [],
+        createdAt: timestamp(yesterday, 19, 0),
+        completedAt: timestamp(yesterday, 19, 5),
+      },
+    ],
     history: [
       {
         id: 'preview-history-review',
         taskId: 'preview-completed-review',
         text: 'Проверить план на неделю',
+        project: {
+          id: 'preview-backlog-work',
+          title: 'Работа',
+          color: 'blue',
+        },
         finishedAt: timestamp(yesterday, 18, 5),
         intervals: [
           {
