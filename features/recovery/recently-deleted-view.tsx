@@ -5,6 +5,14 @@ import { ruTime } from '@/lib/date-time';
 import type { RecentDeletion } from '@/lib/recent-deletions';
 import { splitTaskText } from '@/lib/task-text';
 
+const entryKinds: Record<RecentDeletion['kind'], string> = {
+  note: 'Заметка',
+  project: 'Проект',
+  scheduled: 'Дело',
+  'project-task': 'Дело',
+  template: 'Шаблон',
+};
+
 function deletionLabel(entry: RecentDeletion) {
   if (entry.kind === 'note')
     return (
@@ -14,6 +22,8 @@ function deletionLabel(entry: RecentDeletion) {
     );
   if (entry.kind === 'project')
     return entry.project.title || 'Проект без названия';
+  if (entry.kind === 'template')
+    return splitTaskText(entry.rule.text.trim()).title || 'Шаблон без названия';
   return splitTaskText(entry.task.text).title;
 }
 
@@ -38,11 +48,7 @@ export function RecentlyDeletedView({
               <div>
                 <strong>{deletionLabel(entry)}</strong>
                 <small>
-                  {entry.kind === 'note'
-                    ? 'Заметка'
-                    : entry.kind === 'project'
-                      ? 'Проект'
-                      : 'Дело'}
+                  {entryKinds[entry.kind]}
                   {' · '}
                   {ruTime.format(entry.deletedAt)}
                 </small>

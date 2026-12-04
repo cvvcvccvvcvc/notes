@@ -863,7 +863,16 @@ export default function Home() {
   }
 
   function removeMonthTemplateRule(id: string) {
-    commit((current) => removeMonthTemplateRuleFromData(current, id));
+    const rules = dataRef.current?.monthPlanning?.rules ?? [];
+    const index = rules.findIndex((rule) => rule.id === id);
+    const rule = rules[index];
+    if (!rule) return;
+    deleteWithRecovery(
+      'Шаблон удалён',
+      { kind: 'template', rule },
+      index,
+      (current) => removeMonthTemplateRuleFromData(current, id),
+    );
   }
 
   function moveMonthTemplateRule(id: string, direction: -1 | 1) {

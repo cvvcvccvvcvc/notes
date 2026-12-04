@@ -1,4 +1,5 @@
-import type { AppData, Note, Task, TaskGroup } from './data';
+import type { AppData, MonthTemplateRule, Note, Task, TaskGroup } from './data';
+import { restoreMonthTemplateRule } from './month-template';
 import { restoreNote } from './note-operations';
 import {
   pauseTaskAt,
@@ -10,6 +11,7 @@ const retentionMs = 60 * 60 * 1_000;
 
 export type DeletedObject =
   | { kind: 'note'; note: Note }
+  | { kind: 'template'; rule: MonthTemplateRule }
   | { kind: 'project'; project: TaskGroup; day: string }
   | { kind: 'scheduled'; task: Task; day: string }
   | { kind: 'project-task'; task: Task; projectId: string };
@@ -30,6 +32,8 @@ export function restoreDeletion(
   today: string,
 ) {
   if (entry.kind === 'note') return restoreNote(data, entry.note, entry.index);
+  if (entry.kind === 'template')
+    return restoreMonthTemplateRule(data, entry.rule, entry.index);
   if (entry.kind === 'project')
     return restoreBacklogGroup(
       data,

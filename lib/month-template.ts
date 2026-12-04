@@ -69,9 +69,20 @@ export function appendMonthTemplateRule(
   data: AppData,
   rule: MonthTemplateRule,
 ) {
-  if (planning(data).rules.some((candidate) => candidate.id === rule.id))
-    return data;
-  return updateMonthTemplateRules(data, (rules) => [...rules, rule]);
+  return restoreMonthTemplateRule(data, rule, planning(data).rules.length);
+}
+
+export function restoreMonthTemplateRule(
+  data: AppData,
+  rule: MonthTemplateRule,
+  index: number,
+) {
+  return updateMonthTemplateRules(data, (rules) => {
+    if (rules.some((candidate) => candidate.id === rule.id)) return rules;
+    const next = [...rules];
+    next.splice(Math.max(0, index), 0, rule);
+    return next;
+  });
 }
 
 export function updateMonthTemplateRule(
