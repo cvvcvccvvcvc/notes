@@ -3456,10 +3456,6 @@ h1 {
   width: 32px;
   height: 32px;
 }
-.project-category-button svg {
-  width: 16px;
-  height: 16px;
-}
 .project-category-button:disabled {
   visibility: hidden;
 }

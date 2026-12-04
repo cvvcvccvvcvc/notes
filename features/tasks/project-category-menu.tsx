@@ -1,4 +1,4 @@
-import { Check, Tag } from 'lucide-react';
+import { Check } from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -31,7 +31,7 @@ export function ProjectCategoryMenu({
         data-no-drag
         disabled={disabled}
       >
-        {project ? <ProjectSwatch project={project} /> : <Tag />}
+        <ProjectSwatch project={project} />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="project-category-menu" align="end">
         {projects.map((option) => (
