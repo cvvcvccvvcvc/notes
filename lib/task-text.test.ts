@@ -28,6 +28,10 @@ void test('a leading time becomes the planned start after the title begins', () 
     plannedStart: '09:30',
     text: 'работа',
   });
+  assert.deepEqual(leadingTaskTime('9:00 Встреча'), {
+    plannedStart: '09:00',
+    text: 'Встреча',
+  });
   assert.equal(leadingTaskTime('17:00 '), null);
   assert.equal(leadingTaskTime('25:00 - ошибка'), null);
 });

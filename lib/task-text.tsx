@@ -16,10 +16,10 @@ export function hasTaskTitle(text: string) {
 
 export function leadingTaskTime(text: string) {
   const match =
-    /^([01]\d|2[0-3]):([0-5]\d)(?:[ \t]*[-–—][ \t]*|[ \t]+(?=\S))/.exec(text);
+    /^([01]?\d|2[0-3]):([0-5]\d)(?:[ \t]*[-–—][ \t]*|[ \t]+(?=\S))/.exec(text);
   return match
     ? {
-        plannedStart: `${match[1]}:${match[2]}`,
+        plannedStart: `${match[1].padStart(2, '0')}:${match[2]}`,
         text: text.slice(match[0].length),
       }
     : null;
