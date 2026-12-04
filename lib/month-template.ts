@@ -5,6 +5,7 @@ import type {
   MonthTemplateSchedule,
   HistoryItem,
   Task,
+  TaskGroup,
 } from './data';
 import { ENTITY_ID_MAX_LENGTH } from './data';
 import { dateKey } from './date-time';
@@ -108,18 +109,42 @@ export function removeMonthTemplateRule(data: AppData, id: string) {
   );
 }
 
-export function moveMonthTemplateRule(
+export function moveMonthTemplateRuleTo(
   data: AppData,
-  id: string,
-  direction: -1 | 1,
+  sourceId: string,
+  targetId: string,
 ) {
-  const rules = planning(data).rules;
-  const index = rules.findIndex((rule) => rule.id === id);
-  const target = index + direction;
-  if (index < 0 || target < 0 || target >= rules.length) return data;
-  const next = [...rules];
-  [next[index], next[target]] = [next[target], next[index]];
-  return updateMonthTemplateRules(data, () => next);
+  if (sourceId === targetId) return data;
+  return updateMonthTemplateRules(data, (rules) => {
+    const from = rules.findIndex((rule) => rule.id === sourceId);
+    const to = rules.findIndex((rule) => rule.id === targetId);
+    if (from < 0 || to < 0) return rules;
+    const next = [...rules];
+    const [rule] = next.splice(from, 1);
+    next.splice(to, 0, rule);
+    return next;
+  });
+}
+
+export function groupMonthTemplateRules(
+  rules: readonly MonthTemplateRule[],
+  projects: readonly TaskGroup[],
+) {
+  const projectRules = new Map(
+    projects.map((project) => [project.id, [] as MonthTemplateRule[]]),
+  );
+  const unassigned: MonthTemplateRule[] = [];
+  for (const rule of rules) {
+    const group = rule.projectId ? projectRules.get(rule.projectId) : undefined;
+    (group ?? unassigned).push(rule);
+  }
+  const groups: { project: TaskGroup | null; rules: MonthTemplateRule[] }[] =
+    projects.map((project) => ({
+      project,
+      rules: projectRules.get(project.id)!,
+    }));
+  groups.push({ project: null, rules: unassigned });
+  return groups.filter((group) => group.rules.length);
 }
 
 function dayNumber(day: string) {

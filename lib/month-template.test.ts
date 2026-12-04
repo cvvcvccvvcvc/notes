@@ -10,7 +10,8 @@ import {
   defaultMonthTemplateSchedule,
   appendMonthTemplateRule,
   createMonthFromTemplate,
-  moveMonthTemplateRule,
+  groupMonthTemplateRules,
+  moveMonthTemplateRuleTo,
   monthTemplateTaskCount,
   nextMonthKey,
   removeMonthTemplateRule,
@@ -147,7 +148,7 @@ void test('template rule operations preserve order and created months', () => {
     ...rule,
     color: 'rose',
   }));
-  const moved = moveMonthTemplateRule(updated, 'new', -1);
+  const moved = moveMonthTemplateRuleTo(updated, 'new', 'blank');
   const removed = removeMonthTemplateRule(moved, 'blank');
 
   assert.deepEqual(removed.monthPlanning?.createdMonths, ['2026-12']);
@@ -156,6 +157,68 @@ void test('template rule operations preserve order and created months', () => {
   assert.equal(
     removed.monthPlanning?.rules.some((rule) => rule.id === 'blank'),
     false,
+  );
+});
+
+void test('project groups use project order and suggestions use the reordered rule list', () => {
+  const current: AppData = {
+    ...data(),
+    backlog: [
+      { id: 'study', title: 'Учёба', tasks: [] },
+      { id: 'work', title: 'Работа', tasks: [] },
+    ],
+    monthPlanning: {
+      createdMonths: [],
+      rules: [
+        {
+          id: 'work-first',
+          text: 'Работа',
+          projectId: 'work',
+          schedule: { kind: 'daily' },
+        },
+        {
+          id: 'read',
+          text: 'Читать',
+          projectId: 'study',
+          schedule: { kind: 'daily' },
+        },
+        {
+          id: 'write',
+          text: 'Писать',
+          projectId: 'study',
+          schedule: { kind: 'daily' },
+        },
+        {
+          id: 'unassigned',
+          text: 'Звонок',
+          projectId: 'deleted-project',
+          schedule: { kind: 'daily' },
+        },
+      ],
+    },
+  };
+  const reordered = moveMonthTemplateRuleTo(current, 'read', 'write');
+  assert.deepEqual(
+    groupMonthTemplateRules(
+      reordered.monthPlanning!.rules,
+      current.backlog!,
+    ).map(({ project, rules }) => [
+      project?.id ?? null,
+      rules.map(({ id }) => id),
+    ]),
+    [
+      ['study', ['write', 'read']],
+      ['work', ['work-first']],
+      [null, ['unassigned']],
+    ],
+  );
+  assert.deepEqual(
+    templateSuggestions(reordered, ['2026-12-04']).map(({ rule }) => rule.id),
+    ['work-first', 'write', 'read', 'unassigned'],
+  );
+  assert.equal(
+    moveMonthTemplateRuleTo(reordered, 'read', 'missing'),
+    reordered,
   );
 });
 

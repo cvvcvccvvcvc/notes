@@ -18,7 +18,10 @@ import { RecentlyDeletedView } from '@/features/recovery/recently-deleted-view';
 import { NotesView } from '@/features/notes/notes-view';
 import { BacklogView } from '@/features/tasks/backlog-view';
 import { focusTask, ScheduleView } from '@/features/tasks/schedule-view';
-import { TemplatesView } from '@/features/templates/templates-view';
+import {
+  TemplatesView,
+  type TemplateLayout,
+} from '@/features/templates/templates-view';
 import {
   type AppData,
   type MonthTemplateRule,
@@ -45,7 +48,7 @@ import {
   appendMonthTemplateRule,
   createMonthFromTemplate,
   defaultMonthTemplateSchedule,
-  moveMonthTemplateRule as moveMonthTemplateRuleInData,
+  moveMonthTemplateRuleTo,
   removeMonthTemplateRule as removeMonthTemplateRuleFromData,
   updateMonthTemplateRule as updateMonthTemplateRuleInData,
 } from '@/lib/month-template';
@@ -188,6 +191,10 @@ export default function Home() {
   const [scheduleExpanded, setScheduleExpanded] = useState<
     Record<string, boolean>
   >({ future: true });
+  const [templateLayout, setTemplateLayout] = useState<TemplateLayout>({
+    grouped: true,
+    collapsed: [],
+  });
   const todayKey = dateKey(new Date(now));
   const {
     data,
@@ -875,8 +882,8 @@ export default function Home() {
     );
   }
 
-  function moveMonthTemplateRule(id: string, direction: -1 | 1) {
-    commit((current) => moveMonthTemplateRuleInData(current, id, direction));
+  function moveMonthTemplateRule(sourceId: string, targetId: string) {
+    commit((current) => moveMonthTemplateRuleTo(current, sourceId, targetId));
   }
 
   function acceptSuggestion(ruleId: string, day: string, targetDay: string) {
@@ -1174,6 +1181,8 @@ export default function Home() {
             projects={data.backlog ?? []}
             rules={data.monthPlanning?.rules ?? []}
             today={new Date(now)}
+            layout={templateLayout}
+            onLayoutChange={setTemplateLayout}
             addRule={addMonthTemplateRule}
             updateRule={updateMonthTemplateRule}
             removeRule={removeMonthTemplateRule}
