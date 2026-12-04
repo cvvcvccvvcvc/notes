@@ -24,6 +24,7 @@ import {
 import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
 import { ProjectHuePicker } from '@/features/tasks/project-hue-picker';
 import { categoryTint, projectTint } from '@/lib/project-category';
+import type { EditorTextHistory } from '@/lib/editor-text-history';
 import { TaskInsertList } from '@/features/tasks/task-insert';
 import { TaskQuickActions } from '@/features/tasks/task-quick-actions';
 import { mobileLayoutMatches } from '@/hooks/use-mobile-layout';
@@ -72,7 +73,12 @@ type BacklogProps = {
   addGroup: () => string;
   addTask: (groupId: string, afterId?: string | null) => string;
   renameGroup: (id: string, title: string) => void;
-  setGroupContent: (id: string, content: string) => void;
+  setGroupContent: (
+    id: string,
+    content: string,
+    history: EditorTextHistory,
+  ) => void;
+  projectHistory?: Record<string, EditorTextHistory>;
   setGroupHue: (id: string, hue?: number) => void;
   removeGroup: (id: string) => void;
   moveGroup: (id: string, direction: -1 | 1) => void;
@@ -432,13 +438,25 @@ export function BacklogView(props: BacklogProps) {
                 </button>
               )}
               {location === 'dialog' && (
-                <ProjectInformation
-                  group={group}
-                  editorId={`project-info-input-${location}-${group.id}`}
-                  onChange={(content) =>
-                    props.setGroupContent(group.id, content)
-                  }
-                />
+                <section className="project-info">
+                  <Suspense
+                    fallback={
+                      <div className="markdown-editor-loading">Загрузка…</div>
+                    }
+                  >
+                    <MarkdownEditor
+                      key={group.id}
+                      id={`project-info-input-${group.id}`}
+                      value={group.content ?? ''}
+                      placeholder="Информация о проекте"
+                      ariaLabel="Информация о проекте"
+                      textHistory={props.projectHistory?.[group.id]}
+                      onChange={(content, history) =>
+                        props.setGroupContent(group.id, content, history)
+                      }
+                    />
+                  </Suspense>
+                </section>
               )}
               {location === 'card' && group.content?.trim() && (
                 <p className="project-info-preview">
@@ -824,27 +842,6 @@ function ProjectMenu({
   );
 }
 
-function ProjectInformation({
-  group,
-  editorId,
-  onChange,
-}: {
-  group: TaskGroup;
-  editorId: string;
-  onChange: (content: string) => void;
-}) {
-  return (
-    <section className="project-info">
-      <ProjectInfoEditor
-        id={editorId}
-        value={group.content ?? ''}
-        ariaLabel="Информация о проекте"
-        onChange={onChange}
-      />
-    </section>
-  );
-}
-
 function projectInfoPreview(content: string) {
   const plain = content
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -853,32 +850,6 @@ function projectInfoPreview(content: string) {
     .replace(/\s+/g, ' ')
     .trim();
   return plain.match(/^.*?[.!?…](?=\s|$)/)?.[0] ?? plain;
-}
-
-function ProjectInfoEditor({
-  id,
-  value,
-  ariaLabel,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  ariaLabel: string;
-  onChange: (content: string) => void;
-}) {
-  return (
-    <Suspense
-      fallback={<div className="markdown-editor-loading">Загрузка…</div>}
-    >
-      <MarkdownEditor
-        id={id}
-        value={value}
-        placeholder="Информация о проекте"
-        ariaLabel={ariaLabel}
-        onChange={onChange}
-      />
-    </Suspense>
-  );
 }
 
 function BacklogTaskRow({

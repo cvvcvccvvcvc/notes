@@ -10,12 +10,7 @@ import {
 import { Undo2, Redo2 } from 'lucide-react';
 import { markdown } from '@codemirror/lang-markdown';
 import { syntaxHighlighting, syntaxTree } from '@codemirror/language';
-import {
-  Annotation,
-  EditorState,
-  Transaction,
-  type Range,
-} from '@codemirror/state';
+import { EditorState, type Range } from '@codemirror/state';
 import {
   Decoration,
   EditorView,
@@ -30,13 +25,12 @@ import {
 import { classHighlighter } from '@lezer/highlight';
 import { useEffect, useRef, useState } from 'react';
 import {
-  captureNoteTextHistory,
-  noteEditorState,
-  type NoteTextHistory,
-} from '@/lib/note-text-history';
+  captureEditorTextHistory,
+  editorStateWithHistory,
+  type EditorTextHistory,
+} from '@/lib/editor-text-history';
 import { noteLinkRanges } from '@/lib/note-links';
 
-const externalChange = Annotation.define<boolean>();
 const concealedNodes = new Set([
   'CodeMark',
   'EmphasisMark',
@@ -217,14 +211,14 @@ export function MarkdownEditor({
   value: string;
   placeholder: string;
   ariaLabel: string;
-  onChange: (value: string, textHistory?: NoteTextHistory) => void;
+  onChange: (value: string, textHistory: EditorTextHistory) => void;
   plainText?: boolean;
-  textHistory?: NoteTextHistory;
+  textHistory?: EditorTextHistory;
   focusOnMount?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const resetNoteRef = useRef<((doc: string) => void) | null>(null);
+  const resetEditorRef = useRef<((doc: string) => void) | null>(null);
   const onChangeRef = useRef(onChange);
   const initialValueRef = useRef(value);
   const initialFocusRef = useRef(focusOnMount);
@@ -239,12 +233,11 @@ export function MarkdownEditor({
   useEffect(() => {
     if (!containerRef.current) return;
     function updateUndoButtons(state: EditorState) {
-      if (!plainText) return;
       setUndoAvailable(undoDepth(state) > 0);
       setRedoAvailable(redoDepth(state) > 0);
     }
     const extensions = [
-      plainText ? history({ minDepth: 40 }) : history(),
+      history({ minDepth: 40 }),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       ...(plainText
         ? [decoratePlainLinks]
@@ -263,27 +256,21 @@ export function MarkdownEditor({
       placeholder(placeholderText),
       EditorState.tabSize.of(4),
       EditorView.updateListener.of((update) => {
-        if (
-          update.docChanged &&
-          !update.transactions.some((transaction) =>
-            transaction.annotation(externalChange),
-          )
-        ) {
-          updateUndoButtons(update.state);
-          onChangeRef.current(
-            update.state.doc.toString(),
-            plainText ? captureNoteTextHistory(update.state) : undefined,
-          );
-        }
+        if (!update.docChanged) return;
+        updateUndoButtons(update.state);
+        onChangeRef.current(
+          update.state.doc.toString(),
+          captureEditorTextHistory(update.state),
+        );
       }),
     ];
-    const state = noteEditorState(
+    const state = editorStateWithHistory(
       { doc: initialValueRef.current, extensions },
       initialHistoryRef.current,
     );
     const view = new EditorView({ parent: containerRef.current, state });
-    resetNoteRef.current = (doc) => {
-      view.setState(noteEditorState({ doc, extensions }));
+    resetEditorRef.current = (doc) => {
+      view.setState(editorStateWithHistory({ doc, extensions }));
       updateUndoButtons(view.state);
     };
     updateUndoButtons(state);
@@ -294,7 +281,7 @@ export function MarkdownEditor({
     return () => {
       if (focusFrame !== null) cancelAnimationFrame(focusFrame);
       viewRef.current = null;
-      resetNoteRef.current = null;
+      resetEditorRef.current = null;
       view.destroy();
     };
   }, [ariaLabel, placeholderText, plainText]);
@@ -302,18 +289,8 @@ export function MarkdownEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view || view.state.doc.toString() === value) return;
-    if (plainText) {
-      resetNoteRef.current?.(value);
-      return;
-    }
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: value },
-      annotations: [
-        externalChange.of(true),
-        Transaction.addToHistory.of(false),
-      ],
-    });
-  }, [plainText, value]);
+    resetEditorRef.current?.(value);
+  }, [value]);
 
   return (
     <>
@@ -322,32 +299,30 @@ export function MarkdownEditor({
         id={id}
         className={plainText ? 'note-code-editor' : 'markdown-editor'}
       />
-      {plainText && (
-        <div className="note-history-actions">
-          <button
-            type="button"
-            aria-label="Отменить правку"
-            title="Отменить правку"
-            disabled={!undoAvailable}
-            onClick={() => {
-              if (viewRef.current) undo(viewRef.current);
-            }}
-          >
-            <Undo2 aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Повторить правку"
-            title="Повторить правку"
-            disabled={!redoAvailable}
-            onClick={() => {
-              if (viewRef.current) redo(viewRef.current);
-            }}
-          >
-            <Redo2 aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <div className="editor-history-actions">
+        <button
+          type="button"
+          aria-label="Отменить правку"
+          title="Отменить правку"
+          disabled={!undoAvailable}
+          onClick={() => {
+            if (viewRef.current) undo(viewRef.current);
+          }}
+        >
+          <Undo2 aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="Повторить правку"
+          title="Повторить правку"
+          disabled={!redoAvailable}
+          onClick={() => {
+            if (viewRef.current) redo(viewRef.current);
+          }}
+        >
+          <Redo2 aria-hidden="true" />
+        </button>
+      </div>
     </>
   );
 }

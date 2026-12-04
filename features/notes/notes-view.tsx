@@ -13,7 +13,7 @@ import {
 } from '@/lib/note-attachments';
 import { NoteEditor } from '@/lib/note-editor';
 import { isEmptyNote } from '@/lib/note-operations';
-import type { NoteTextHistory } from '@/lib/note-text-history';
+import type { EditorTextHistory } from '@/lib/editor-text-history';
 import { SortableList } from '@/lib/sorting';
 import { NOTE_ATTACHMENT_MAX_COUNT } from '@/src/shared/data-schema';
 import { useMobileLayout } from '@/hooks/use-mobile-layout';
@@ -42,9 +42,9 @@ export function NotesView({
   updateContent: (
     id: string,
     content: string,
-    history?: NoteTextHistory,
+    history: EditorTextHistory,
   ) => void;
-  textHistory?: NoteTextHistory;
+  textHistory?: EditorTextHistory;
   createNote: () => void;
   moveNote: (sourceId: string, targetId: string) => void;
   undo: {

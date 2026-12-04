@@ -1219,6 +1219,7 @@ h1 {
 }
 .project-info {
   position: relative;
+  position: relative;
   margin: 22px 0 0;
 }
 .markdown-editor {
@@ -1994,7 +1995,7 @@ h1 {
   padding: 0 28px;
   color: #75847b;
 }
-.note-history-actions {
+.editor-history-actions {
   position: absolute;
   z-index: 2;
   bottom: 10px;
@@ -2008,7 +2009,7 @@ h1 {
   background: rgb(255 254 251 / 76%);
   backdrop-filter: blur(7px);
 }
-.note-history-actions button {
+.editor-history-actions button {
   width: 36px;
   height: 34px;
   display: grid;
@@ -2017,14 +2018,14 @@ h1 {
   color: #355648;
   cursor: pointer;
 }
-.note-history-actions button:hover:not(:disabled) {
+.editor-history-actions button:hover:not(:disabled) {
   background: rgb(55 98 77 / 11%);
 }
-.note-history-actions button:disabled {
+.editor-history-actions button:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.note-history-actions svg {
+.editor-history-actions svg {
   width: 17px;
   height: 17px;
 }
@@ -3553,7 +3554,7 @@ h1 {
 }
 .project-info .markdown-editor .cm-content {
   min-height: 100px;
-  padding: 8px 0;
+  padding: 8px 0 56px;
 }
 .completed-task-heading,
 .completed-task {

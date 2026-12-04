@@ -2,17 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { history, redo, undo, undoDepth } from '@codemirror/commands';
 
-import { captureNoteTextHistory, noteEditorState } from './note-text-history';
+import {
+  captureEditorTextHistory,
+  editorStateWithHistory,
+} from './editor-text-history';
 
 void test('a cleared note can undo and redo across editor sessions', () => {
   const extensions = [history()];
   const original = 'Сохранённый текст';
-  const initial = noteEditorState({ doc: original, extensions });
+  const initial = editorStateWithHistory({ doc: original, extensions });
   const cleared = initial.update({
     changes: { from: 0, to: original.length },
   }).state;
-  const saved = structuredClone(captureNoteTextHistory(cleared));
-  let state = noteEditorState({ doc: '', extensions }, saved);
+  const saved = structuredClone(captureEditorTextHistory(cleared));
+  let state = editorStateWithHistory({ doc: '', extensions }, saved);
   assert.equal(
     undo({
       state,
@@ -24,9 +27,9 @@ void test('a cleared note can undo and redo across editor sessions', () => {
   );
   assert.equal(state.doc.toString(), original);
 
-  state = noteEditorState(
+  state = editorStateWithHistory(
     { doc: original, extensions },
-    captureNoteTextHistory(state),
+    captureEditorTextHistory(state),
   );
   assert.equal(
     redo({
@@ -40,7 +43,10 @@ void test('a cleared note can undo and redo across editor sessions', () => {
   assert.equal(state.doc.toString(), '');
   assert.equal(
     undoDepth(
-      noteEditorState({ doc: 'Текст с другого устройства', extensions }, saved),
+      editorStateWithHistory(
+        { doc: 'Текст с другого устройства', extensions },
+        saved,
+      ),
     ),
     0,
   );

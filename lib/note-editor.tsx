@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import type { NoteTextHistory } from './note-text-history';
+import type { EditorTextHistory } from './editor-text-history';
 
 const MarkdownEditor = lazy(() =>
   import('@/components/markdown-editor').then((module) => ({
@@ -16,8 +16,8 @@ export function NoteEditor({
 }: {
   id: string;
   value: string;
-  onChange: (value: string, textHistory?: NoteTextHistory) => void;
-  textHistory?: NoteTextHistory;
+  onChange: (value: string, textHistory: EditorTextHistory) => void;
+  textHistory?: EditorTextHistory;
   focusOnMount: boolean;
 }) {
   return (

@@ -31,7 +31,7 @@ import {
   type TaskGroup,
 } from '@/lib/data';
 import { dateKey, shiftedDay } from '@/lib/date-time';
-import type { NoteTextHistory } from '@/lib/note-text-history';
+import type { EditorTextHistory } from '@/lib/editor-text-history';
 import {
   recentDeletions,
   restoreDeletion,
@@ -520,9 +520,23 @@ export default function Home() {
     );
   }
 
-  function setBacklogGroupContent(id: string, content: string) {
-    updateBacklog((groups) =>
-      groups.map((group) => (group.id === id ? { ...group, content } : group)),
+  function setBacklogGroupContent(
+    id: string,
+    content: string,
+    history: EditorTextHistory,
+  ) {
+    if (!dataRef.current?.backlog?.some((group) => group.id === id)) return;
+    commit(
+      (current) => ({
+        ...current,
+        backlog: current.backlog?.map((group) =>
+          group.id === id ? { ...group, content } : group,
+        ),
+      }),
+      (current) => ({
+        ...current,
+        projectHistory: { ...current.projectHistory, [id]: history },
+      }),
     );
   }
 
@@ -733,7 +747,7 @@ export default function Home() {
   function updateNoteContent(
     id: string,
     content: string,
-    history?: NoteTextHistory,
+    history: EditorTextHistory,
   ) {
     if (!dataRef.current?.notes.some((note) => note.id === id)) return;
     if (newNoteIdRef.current === id && content.trim())
@@ -741,12 +755,10 @@ export default function Home() {
     commit(
       (current) =>
         updateNoteInData(current, id, (note) => ({ ...note, content })),
-      history
-        ? (current) => ({
-            ...current,
-            noteHistory: { ...current.noteHistory, [id]: history },
-          })
-        : undefined,
+      (current) => ({
+        ...current,
+        noteHistory: { ...current.noteHistory, [id]: history },
+      }),
     );
   }
 
@@ -1117,6 +1129,7 @@ export default function Home() {
             addTask={addBacklogTask}
             renameGroup={renameBacklogGroup}
             setGroupContent={setBacklogGroupContent}
+            projectHistory={local?.projectHistory}
             setGroupHue={setBacklogGroupHue}
             removeGroup={removeBacklogGroup}
             moveGroup={moveBacklogGroup}

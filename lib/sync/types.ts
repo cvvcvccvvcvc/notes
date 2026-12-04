@@ -1,6 +1,6 @@
 import type { AppData } from '../data';
 import type { RecentDeletion } from '../recent-deletions';
-import type { NoteTextHistory } from '../note-text-history';
+import type { EditorTextHistory } from '../editor-text-history';
 import type {
   SyncConflict,
   SyncPutRequest,
@@ -43,7 +43,8 @@ export type SyncEnvelope = {
 
 export type LocalData = {
   deleted?: RecentDeletion[];
-  noteHistory?: Record<string, NoteTextHistory>;
+  noteHistory?: Record<string, EditorTextHistory>;
+  projectHistory?: Record<string, EditorTextHistory>;
 };
 
 export type TaskLocation =
