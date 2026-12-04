@@ -2301,12 +2301,6 @@ h1 {
   justify-content: space-between;
   gap: 20px;
 }
-.archive-heading .review-tabs {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
 .goal-period-grid {
   margin-top: 15px;
   display: grid;
@@ -2351,6 +2345,10 @@ h1 {
   height: 16px;
 }
 .review-tabs {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 3px;

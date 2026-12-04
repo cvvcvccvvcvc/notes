@@ -7,7 +7,7 @@ import type {
   ReviewPeriodKind,
   ReviewResult,
 } from './data';
-import { dateKey } from './date-time';
+import { dateKey, ruDate } from './date-time';
 
 const periodOrder: Record<ReviewPeriodKind, number> = {
   week: 0,
@@ -93,6 +93,30 @@ export function historyItemsForPeriod(data: AppData, period: ReviewPeriod) {
       return day >= start && day <= end;
     })
     .sort((left, right) => left.finishedAt - right.finishedAt);
+}
+
+export function historyByCalendarPeriod(
+  items: readonly HistoryItem[],
+  kind: 'day' | 'week' | 'month',
+) {
+  const grouped = new Map<string, HistoryItem[]>();
+  for (const item of items) {
+    const day = historyItemDay(item);
+    const key = kind === 'day' ? day : currentReviewPeriod(kind, day).key;
+    const group = grouped.get(key);
+    if (group) group.push(item);
+    else grouped.set(key, [item]);
+  }
+  return [...grouped]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, entries]) => ({
+      key,
+      title:
+        kind === 'day'
+          ? ruDate.format(dayDate(key))
+          : reviewPeriodLabel({ kind, key }),
+      items: entries,
+    }));
 }
 
 export function historyByProject(items: readonly HistoryItem[]) {

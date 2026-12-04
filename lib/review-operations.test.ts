@@ -10,7 +10,9 @@ import {
   currentReviewPeriod,
   dueReviewPeriods,
   goalsForPeriod,
+  historyByCalendarPeriod,
   historyByProject,
+  historyItemsForPeriod,
   insertGoal,
   insertReviewResult,
   moveGoal,
@@ -80,6 +82,42 @@ void test('weeks remain Monday through Sunday across month boundaries', () => {
     kind: 'week',
     key: '2026-09-07',
   });
+});
+
+void test('review history groups by calendar week or month within the selected period', () => {
+  const history: HistoryItem[] = [
+    '2025-12-31',
+    '2026-01-01',
+    '2026-01-04',
+    '2026-01-31',
+    '2026-02-01',
+  ].map((day) => ({
+    id: day,
+    taskId: day,
+    text: 'Дело',
+    finishedDay: day,
+    finishedAt: new Date(`${day}T12:00:00`).getTime(),
+    intervals: [],
+  }));
+  const current = data({ history });
+  const january = historyItemsForPeriod(current, {
+    kind: 'month',
+    key: '2026-01',
+  });
+  const year = historyItemsForPeriod(current, { kind: 'year', key: '2026' });
+  const groupDays = ({ key, items }: { key: string; items: HistoryItem[] }) => [
+    key,
+    items.map((item) => item.finishedDay),
+  ];
+
+  assert.deepEqual(historyByCalendarPeriod(january, 'week').map(groupDays), [
+    ['2025-12-29', ['2026-01-01', '2026-01-04']],
+    ['2026-01-26', ['2026-01-31']],
+  ]);
+  assert.deepEqual(historyByCalendarPeriod(year, 'month').map(groupDays), [
+    ['2026-01', ['2026-01-01', '2026-01-04', '2026-01-31']],
+    ['2026-02', ['2026-02-01']],
+  ]);
 });
 
 void test('every missed finished period remains due until completed', () => {

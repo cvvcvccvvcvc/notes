@@ -18,12 +18,13 @@ import type {
   ReviewPeriodKind,
   ReviewResult,
 } from '@/lib/data';
-import { dateKey, ruDate, ruShortDate } from '@/lib/date-time';
+import { dateKey, ruShortDate } from '@/lib/date-time';
 import { projectTint } from '@/lib/project-category';
 import {
   currentReviewPeriod,
   dueReviewPeriods,
   goalsForPeriod,
+  historyByCalendarPeriod,
   historyItemDay,
   historyByProject,
   historyItemsForPeriod,
@@ -459,48 +460,55 @@ function ReviewEditableRow({
   );
 }
 
-function CompletedTasks({ items }: { items: HistoryItem[] }) {
-  const [byProject, setByProject] = useState(false);
-  const days = new Map<string, HistoryItem[]>();
-  if (!byProject) {
-    for (const item of items) {
-      const day = historyItemDay(item);
-      const existing = days.get(day);
-      if (existing) existing.push(item);
-      else days.set(day, [item]);
-    }
-  }
-  const groups = byProject
-    ? historyByProject(items)
-    : [...days].map(([key, entries]) => ({
-        key,
-        title: ruDate.format(new Date(`${key}T12:00:00`)),
-        items: entries,
-      }));
+const taskGroupingLabels = {
+  day: 'По дням',
+  week: 'По неделям',
+  month: 'По месяцам',
+  project: 'По проектам',
+};
+
+type TaskGrouping = keyof typeof taskGroupingLabels;
+
+const taskGroupingOptions: Record<ReviewPeriodKind, readonly TaskGrouping[]> = {
+  week: ['day', 'project'],
+  month: ['day', 'week', 'project'],
+  year: ['day', 'week', 'month', 'project'],
+};
+
+function CompletedTasks({
+  items,
+  periodKind,
+}: {
+  items: HistoryItem[];
+  periodKind: ReviewPeriodKind;
+}) {
+  const [grouping, setGrouping] = useState<TaskGrouping>('day');
+  const groups =
+    grouping === 'project'
+      ? historyByProject(items)
+      : historyByCalendarPeriod(items, grouping);
 
   return (
     <section className="review-editor-section">
       <div className="completed-task-heading">
         <h2>Сделано</h2>
         {items.length > 0 && (
-          <div className="review-tabs">
-            <button
-              type="button"
-              aria-pressed={!byProject}
-              className={!byProject ? 'active' : ''}
-              onClick={() => setByProject(false)}
-            >
-              По дням
-            </button>
-            <button
-              type="button"
-              aria-pressed={byProject}
-              className={byProject ? 'active' : ''}
-              onClick={() => setByProject(true)}
-            >
-              По проектам
-            </button>
-          </div>
+          <fieldset
+            className="review-tabs"
+            aria-label="Группировка выполненных дел"
+          >
+            {taskGroupingOptions[periodKind].map((option) => (
+              <button
+                type="button"
+                key={option}
+                aria-pressed={grouping === option}
+                className={grouping === option ? 'active' : ''}
+                onClick={() => setGrouping(option)}
+              >
+                {taskGroupingLabels[option]}
+              </button>
+            ))}
+          </fieldset>
         )}
       </div>
       {groups.length === 0 ? (
@@ -510,34 +518,33 @@ function CompletedTasks({ items }: { items: HistoryItem[] }) {
           {groups.map((group) => (
             <details
               className="review-reference-period"
-              key={
-                byProject ? `project:${group.key ?? ''}` : `day:${group.key}`
-              }
+              key={`${grouping}:${group.key ?? ''}`}
               open
             >
               <summary>
                 {group.title} <ChevronDown aria-hidden="true" />
               </summary>
               <ul>
-                {group.items.map((item) => (
-                  <li className="completed-task" key={item.id}>
-                    <span
-                      className="project-swatch"
-                      style={{
-                        backgroundColor: projectTint(item.project ?? item),
-                      }}
-                      title={item.project?.title || 'Без проекта'}
-                    />
-                    <span>{splitTaskText(item.text).title}</span>
-                    {byProject && (
-                      <time dateTime={historyItemDay(item)}>
-                        {ruShortDate.format(
-                          new Date(`${historyItemDay(item)}T12:00:00`),
-                        )}
-                      </time>
-                    )}
-                  </li>
-                ))}
+                {group.items.map((item) => {
+                  const day = historyItemDay(item);
+                  return (
+                    <li className="completed-task" key={item.id}>
+                      <span
+                        className="project-swatch"
+                        style={{
+                          backgroundColor: projectTint(item.project ?? item),
+                        }}
+                        title={item.project?.title || 'Без проекта'}
+                      />
+                      <span>{splitTaskText(item.text).title}</span>
+                      {grouping !== 'day' && (
+                        <time dateTime={day}>
+                          {ruShortDate.format(new Date(`${day}T12:00:00`))}
+                        </time>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </details>
           ))}
@@ -586,7 +593,7 @@ function ReviewEditor({
         <h1>{reviewPeriodLabel(review.period)}</h1>
       </header>
 
-      <CompletedTasks items={history} />
+      <CompletedTasks items={history} periodKind={review.period.kind} />
       {review.period.kind !== 'week' && (
         <section className="review-editor-section">
           <h2>
