@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppData } from './data';
+import type { AppData, HistoryItem } from './data';
 import {
   appendGoal,
   appendReviewResult,
@@ -10,6 +10,7 @@ import {
   currentReviewPeriod,
   dueReviewPeriods,
   goalsForPeriod,
+  historyByProject,
   insertGoal,
   insertReviewResult,
   moveGoal,
@@ -31,6 +32,42 @@ function data(overrides: Partial<AppData> = {}): AppData {
     ...overrides,
   };
 }
+
+void test('history groups by project identity even when a project changes name or shares a color', () => {
+  const task: HistoryItem = {
+    id: 'a',
+    taskId: 'a',
+    text: 'Дело',
+    finishedAt: 1,
+    intervals: [],
+  };
+  const groups = historyByProject([
+    task,
+    {
+      ...task,
+      id: 'b',
+      project: { id: 'x', title: 'Старое имя', color: 'blue' },
+    },
+    {
+      ...task,
+      id: 'c',
+      project: { id: 'y', title: 'Другой проект', color: 'blue' },
+    },
+    {
+      ...task,
+      id: 'd',
+      project: { id: 'x', title: 'Новое имя', color: 'rose' },
+    },
+  ]);
+  assert.deepEqual(
+    groups.map(({ title, items }) => [title, items.map(({ id }) => id)]),
+    [
+      ['Новое имя', ['b', 'd']],
+      ['Другой проект', ['c']],
+      ['Без проекта', ['a']],
+    ],
+  );
+});
 
 void test('weeks remain Monday through Sunday across month boundaries', () => {
   const week = currentReviewPeriod('week', '2026-09-01');

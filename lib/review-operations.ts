@@ -95,6 +95,27 @@ export function historyItemsForPeriod(data: AppData, period: ReviewPeriod) {
     .sort((left, right) => left.finishedAt - right.finishedAt);
 }
 
+export function historyByProject(items: readonly HistoryItem[]) {
+  const grouped = new Map<string | null, HistoryItem[]>();
+  for (const item of items) {
+    const key = item.project?.id ?? null;
+    const group = grouped.get(key);
+    if (group) group.push(item);
+    else grouped.set(key, [item]);
+  }
+  const unassigned = grouped.get(null);
+  grouped.delete(null);
+  if (unassigned) grouped.set(null, unassigned);
+  return [...grouped].map(([key, entries]) => ({
+    key,
+    title:
+      key === null
+        ? 'Без проекта'
+        : entries.at(-1)?.project?.title || 'Проект без названия',
+    items: entries,
+  }));
+}
+
 export function sourceReviewsForPeriod(data: AppData, period: ReviewPeriod) {
   if (period.kind === 'week') return [];
   const childKind = period.kind === 'month' ? 'week' : 'month';

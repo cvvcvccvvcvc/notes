@@ -3523,3 +3523,19 @@ h1 {
   min-height: 100px;
   padding: 8px 0;
 }
+.completed-task-heading,
+.completed-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.completed-task-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.completed-task time {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #647168;
+  font-size: 12px;
+}

@@ -16,17 +16,26 @@ import {
 import type {
   AppData,
   Goal,
+  HistoryItem,
   PeriodReview,
   ReviewPeriod,
   ReviewPeriodKind,
   ReviewResult,
 } from '@/lib/data';
-import { dateKey, minutesLabel, ruDate, ruTime } from '@/lib/date-time';
+import {
+  dateKey,
+  minutesLabel,
+  ruDate,
+  ruShortDate,
+  ruTime,
+} from '@/lib/date-time';
+import { projectTint } from '@/lib/project-category';
 import {
   currentReviewPeriod,
   dueReviewPeriods,
   goalsForPeriod,
   historyItemDay,
+  historyByProject,
   historyItemsForPeriod,
   moveReviewPeriod,
   reviewForPeriod,
@@ -545,6 +554,94 @@ function ReviewEditableRow({
   );
 }
 
+function CompletedTasks({ items }: { items: HistoryItem[] }) {
+  const [byProject, setByProject] = useState(false);
+  const days = new Map<string, HistoryItem[]>();
+  if (!byProject) {
+    for (const item of items) {
+      const day = historyItemDay(item);
+      const existing = days.get(day);
+      if (existing) existing.push(item);
+      else days.set(day, [item]);
+    }
+  }
+  const groups = byProject
+    ? historyByProject(items)
+    : [...days].map(([key, entries]) => ({
+        key,
+        title: ruDate.format(new Date(`${key}T12:00:00`)),
+        items: entries,
+      }));
+
+  return (
+    <section className="review-editor-section">
+      <div className="completed-task-heading">
+        <h2>Сделано</h2>
+        {items.length > 0 && (
+          <div className="review-tabs">
+            <button
+              type="button"
+              aria-pressed={!byProject}
+              className={!byProject ? 'active' : ''}
+              onClick={() => setByProject(false)}
+            >
+              По дням
+            </button>
+            <button
+              type="button"
+              aria-pressed={byProject}
+              className={byProject ? 'active' : ''}
+              onClick={() => setByProject(true)}
+            >
+              По проектам
+            </button>
+          </div>
+        )}
+      </div>
+      {groups.length === 0 ? (
+        <p className="review-empty-copy">Нет завершённых дел.</p>
+      ) : (
+        <div className="review-reference">
+          {groups.map((group) => (
+            <details
+              className="review-reference-period"
+              key={
+                byProject ? `project:${group.key ?? ''}` : `day:${group.key}`
+              }
+              open
+            >
+              <summary>
+                {group.title} <ChevronDown aria-hidden="true" />
+              </summary>
+              <ul>
+                {group.items.map((item) => (
+                  <li className="completed-task" key={item.id}>
+                    <span
+                      className="project-swatch"
+                      style={{
+                        backgroundColor: projectTint(item.project ?? item),
+                      }}
+                      title={item.project?.title || 'Без проекта'}
+                    />
+                    <span>{splitTaskText(item.text).title}</span>
+                    {byProject && (
+                      <time dateTime={historyItemDay(item)}>
+                        {ruShortDate.format(
+                          new Date(`${historyItemDay(item)}T12:00:00`),
+                        )}
+                      </time>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ReviewEditor({
   data,
   review,
@@ -562,26 +659,7 @@ function ReviewEditor({
   const nextPeriod = moveReviewPeriod(review.period, 1);
   const history = historyItemsForPeriod(data, review.period);
   const sourceReviews = sourceReviewsForPeriod(data, review.period);
-  const weekDays =
-    review.period.kind === 'week'
-      ? Array.from({ length: 7 }, (_, offset) => {
-          const date = new Date(`${review.period.key}T12:00:00`);
-          date.setDate(date.getDate() + offset);
-          const key = dateKey(date);
-          return {
-            key,
-            date,
-            items: history.filter((item) => historyItemDay(item) === key),
-          };
-        })
-      : [];
   const writtenResults = review.results.filter((result) => result.included);
-  const referenceTitle =
-    review.period.kind === 'week'
-      ? 'Сделано'
-      : review.period.kind === 'month'
-        ? 'Итоги недель'
-        : 'Итоги месяцев';
   const nextTitle =
     review.period.kind === 'week'
       ? 'Следующая неделя'
@@ -603,51 +681,43 @@ function ReviewEditor({
         <h1>{reviewPeriodLabel(review.period)}</h1>
       </header>
 
-      <section className="review-editor-section">
-        <h2>{referenceTitle}</h2>
-        <div className="review-reference">
-          {weekDays
-            .filter(({ items }) => items.length > 0)
-            .map(({ key, date, items }) => (
-              <details className="review-reference-period" key={key} open>
-                <summary>
-                  {ruDate.format(date)} <ChevronDown aria-hidden="true" />
-                </summary>
-                <ul>
-                  {items.map((item) => (
-                    <li key={item.id}>{splitTaskText(item.text).title}</li>
-                  ))}
-                </ul>
-              </details>
-            ))}
-          {sourceReviews.map((source) => {
-            const results = source.results.filter(
-              (result) => result.included && result.text.trim(),
-            );
-            return (
-              <details className="review-reference-period" key={source.id} open>
-                <summary>
-                  {reviewPeriodLabel(source.period)}{' '}
-                  <ChevronDown aria-hidden="true" />
-                </summary>
-                {results.length > 0 && (
-                  <ul>
-                    {results.map((result) => (
-                      <li key={result.id}>{result.text}</li>
-                    ))}
-                  </ul>
-                )}
-              </details>
-            );
-          })}
-          {review.period.kind === 'week' && !history.length && (
-            <p className="review-empty-copy">Нет завершённых дел.</p>
-          )}
-          {review.period.kind !== 'week' && !sourceReviews.length && (
-            <p className="review-empty-copy">Нет завершённых итогов.</p>
-          )}
-        </div>
-      </section>
+      <CompletedTasks items={history} />
+      {review.period.kind !== 'week' && (
+        <section className="review-editor-section">
+          <h2>
+            {review.period.kind === 'month' ? 'Итоги недель' : 'Итоги месяцев'}
+          </h2>
+          <div className="review-reference">
+            {sourceReviews.map((source) => {
+              const results = source.results.filter(
+                (result) => result.included && result.text.trim(),
+              );
+              return (
+                <details
+                  className="review-reference-period"
+                  key={source.id}
+                  open
+                >
+                  <summary>
+                    {reviewPeriodLabel(source.period)}{' '}
+                    <ChevronDown aria-hidden="true" />
+                  </summary>
+                  {results.length > 0 && (
+                    <ul>
+                      {results.map((result) => (
+                        <li key={result.id}>{result.text}</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              );
+            })}
+            {sourceReviews.length === 0 && (
+              <p className="review-empty-copy">Нет завершённых итогов.</p>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="review-editor-section">
         <h2>Цели</h2>
@@ -745,7 +815,13 @@ function DayArchive({ data, now }: { data: AppData; now: number }) {
                 const first = item.intervals[0]?.start;
                 const last = item.intervals.at(-1)?.end ?? item.finishedAt;
                 return (
-                  <article key={item.id}>
+                  <article
+                    key={item.id}
+                    style={{
+                      backgroundColor: projectTint(item.project ?? item),
+                    }}
+                    title={item.project?.title || 'Без проекта'}
+                  >
                     <Check />
                     <div className="history-task">
                       <TaskTextPreview text={item.text} revealDescription />
