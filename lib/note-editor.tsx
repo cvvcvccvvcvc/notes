@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import type { NoteTextHistory } from './note-text-history';
 
 const MarkdownEditor = lazy(() =>
   import('@/components/markdown-editor').then((module) => ({
@@ -10,13 +11,13 @@ export function NoteEditor({
   id,
   value,
   onChange,
-  recoverPreviousSession,
+  textHistory,
   focusOnMount,
 }: {
   id: string;
   value: string;
-  onChange: (value: string) => void;
-  recoverPreviousSession?: () => boolean;
+  onChange: (value: string, textHistory?: NoteTextHistory) => void;
+  textHistory?: NoteTextHistory;
   focusOnMount: boolean;
 }) {
   return (
@@ -29,7 +30,7 @@ export function NoteEditor({
           ariaLabel="Текст заметки"
           onChange={onChange}
           plainText
-          recoverPreviousSession={recoverPreviousSession}
+          textHistory={textHistory}
           focusOnMount={focusOnMount}
         />
       </Suspense>

@@ -12,6 +12,8 @@ import {
   synchronizeNoteAttachments,
 } from '@/lib/note-attachments';
 import { NoteEditor } from '@/lib/note-editor';
+import { isEmptyNote } from '@/lib/note-operations';
+import type { NoteTextHistory } from '@/lib/note-text-history';
 import { SortableList } from '@/lib/sorting';
 import { NOTE_ATTACHMENT_MAX_COUNT } from '@/src/shared/data-schema';
 import { useMobileLayout } from '@/hooks/use-mobile-layout';
@@ -24,6 +26,8 @@ export function NotesView({
   closeNote,
   deleteNote,
   updateNote,
+  updateContent,
+  textHistory,
   createNote,
   moveNote,
   undo,
@@ -35,12 +39,17 @@ export function NotesView({
   closeNote: (id: string) => void;
   deleteNote: (id: string) => void;
   updateNote: (id: string, change: (note: Note) => Note) => void;
+  updateContent: (
+    id: string,
+    content: string,
+    history?: NoteTextHistory,
+  ) => void;
+  textHistory?: NoteTextHistory;
   createNote: () => void;
   moveNote: (sourceId: string, targetId: string) => void;
   undo: {
     message: string;
     visible: boolean;
-    noteContentId?: string;
   } | null;
   restoreUndo: () => boolean;
 }) {
@@ -274,15 +283,10 @@ export function NotesView({
               id={openNote.id}
               value={openNote.content}
               focusOnMount={Boolean(openNote.title || openNote.content)}
-              onChange={(content) =>
-                updateNote(openNote.id, (note) => ({
-                  ...note,
-                  content,
-                }))
+              onChange={(content, history) =>
+                updateContent(openNote.id, content, history)
               }
-              recoverPreviousSession={
-                undo?.noteContentId === openNote.id ? restoreUndo : undefined
-              }
+              textHistory={textHistory}
             />
             {attachmentMessage?.noteId === openNote.id && (
               <output
@@ -352,7 +356,9 @@ function SortableNote({ note, onOpen }: { note: Note; onOpen: () => void }) {
         />
       )}
       <span className="note-card-body">
-        <span className="note-card-title">{note.title}</span>
+        <span className="note-card-title">
+          {isEmptyNote(note) ? 'Без названия' : note.title}
+        </span>
         <span className="note-card-content">{note.content}</span>
       </span>
     </button>

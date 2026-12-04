@@ -1,4 +1,13 @@
-import { history, historyKeymap, defaultKeymap } from '@codemirror/commands';
+import {
+  history,
+  historyKeymap,
+  defaultKeymap,
+  undo,
+  redo,
+  undoDepth,
+  redoDepth,
+} from '@codemirror/commands';
+import { Undo2, Redo2 } from 'lucide-react';
 import { markdown } from '@codemirror/lang-markdown';
 import { syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import {
@@ -19,7 +28,12 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  captureNoteTextHistory,
+  noteEditorState,
+  type NoteTextHistory,
+} from '@/lib/note-text-history';
 import { noteLinkRanges } from '@/lib/note-links';
 
 const externalChange = Annotation.define<boolean>();
@@ -196,90 +210,83 @@ export function MarkdownEditor({
   ariaLabel,
   onChange,
   plainText = false,
-  recoverPreviousSession,
+  textHistory,
   focusOnMount = false,
 }: {
   id: string;
   value: string;
   placeholder: string;
   ariaLabel: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, textHistory?: NoteTextHistory) => void;
   plainText?: boolean;
-  recoverPreviousSession?: () => boolean;
+  textHistory?: NoteTextHistory;
   focusOnMount?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const resetNoteRef = useRef<((doc: string) => void) | null>(null);
   const onChangeRef = useRef(onChange);
   const initialValueRef = useRef(value);
   const initialFocusRef = useRef(focusOnMount);
-  const hasLocalChangesRef = useRef(false);
-  const recoveryUsedRef = useRef(false);
-  const recoverRef = useRef(recoverPreviousSession);
+  const initialHistoryRef = useRef(textHistory);
+  const [undoAvailable, setUndoAvailable] = useState(false);
+  const [redoAvailable, setRedoAvailable] = useState(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
-  useEffect(() => {
-    recoverRef.current = recoverPreviousSession;
-  }, [recoverPreviousSession]);
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const view = new EditorView({
-      parent: containerRef.current,
-      state: EditorState.create({
-        doc: initialValueRef.current,
-        extensions: [
-          history(),
-          keymap.of([
-            {
-              key: 'Mod-z',
-              run: () => {
-                if (
-                  !recoverRef.current ||
-                  recoveryUsedRef.current ||
-                  hasLocalChangesRef.current
-                )
-                  return false;
-                recoveryUsedRef.current = recoverRef.current();
-                return recoveryUsedRef.current;
-              },
-            },
-            ...defaultKeymap,
-            ...historyKeymap,
+    function updateUndoButtons(state: EditorState) {
+      if (!plainText) return;
+      setUndoAvailable(undoDepth(state) > 0);
+      setRedoAvailable(redoDepth(state) > 0);
+    }
+    const extensions = [
+      plainText ? history({ minDepth: 40 }) : history(),
+      keymap.of([...defaultKeymap, ...historyKeymap]),
+      ...(plainText
+        ? [decoratePlainLinks]
+        : [
+            markdown(),
+            syntaxHighlighting(classHighlighter),
+            concealInactiveMarkdown,
           ]),
-          ...(plainText
-            ? [decoratePlainLinks]
-            : [
-                markdown(),
-                syntaxHighlighting(classHighlighter),
-                concealInactiveMarkdown,
-              ]),
-          selectedLinkTooltip,
-          EditorView.lineWrapping,
-          EditorView.contentAttributes.of({
-            'aria-label': ariaLabel,
-            'aria-multiline': 'true',
-            spellcheck: 'true',
-          }),
-          placeholder(placeholderText),
-          EditorState.tabSize.of(4),
-          EditorView.updateListener.of((update) => {
-            if (
-              update.docChanged &&
-              !update.transactions.some((transaction) =>
-                transaction.annotation(externalChange),
-              )
-            ) {
-              hasLocalChangesRef.current =
-                update.state.doc.toString() !== initialValueRef.current;
-              onChangeRef.current(update.state.doc.toString());
-            }
-          }),
-        ],
+      selectedLinkTooltip,
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({
+        'aria-label': ariaLabel,
+        'aria-multiline': 'true',
+        spellcheck: 'true',
       }),
-    });
+      placeholder(placeholderText),
+      EditorState.tabSize.of(4),
+      EditorView.updateListener.of((update) => {
+        if (
+          update.docChanged &&
+          !update.transactions.some((transaction) =>
+            transaction.annotation(externalChange),
+          )
+        ) {
+          updateUndoButtons(update.state);
+          onChangeRef.current(
+            update.state.doc.toString(),
+            plainText ? captureNoteTextHistory(update.state) : undefined,
+          );
+        }
+      }),
+    ];
+    const state = noteEditorState(
+      { doc: initialValueRef.current, extensions },
+      initialHistoryRef.current,
+    );
+    const view = new EditorView({ parent: containerRef.current, state });
+    resetNoteRef.current = (doc) => {
+      view.setState(noteEditorState({ doc, extensions }));
+      updateUndoButtons(view.state);
+    };
+    updateUndoButtons(state);
     viewRef.current = view;
     const focusFrame = initialFocusRef.current
       ? requestAnimationFrame(() => view.focus())
@@ -287,6 +294,7 @@ export function MarkdownEditor({
     return () => {
       if (focusFrame !== null) cancelAnimationFrame(focusFrame);
       viewRef.current = null;
+      resetNoteRef.current = null;
       view.destroy();
     };
   }, [ariaLabel, placeholderText, plainText]);
@@ -294,6 +302,10 @@ export function MarkdownEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view || view.state.doc.toString() === value) return;
+    if (plainText) {
+      resetNoteRef.current?.(value);
+      return;
+    }
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: value },
       annotations: [
@@ -301,13 +313,41 @@ export function MarkdownEditor({
         Transaction.addToHistory.of(false),
       ],
     });
-  }, [value]);
+  }, [plainText, value]);
 
   return (
-    <div
-      ref={containerRef}
-      id={id}
-      className={plainText ? 'note-code-editor' : 'markdown-editor'}
-    />
+    <>
+      <div
+        ref={containerRef}
+        id={id}
+        className={plainText ? 'note-code-editor' : 'markdown-editor'}
+      />
+      {plainText && (
+        <div className="note-history-actions">
+          <button
+            type="button"
+            aria-label="Отменить правку"
+            title="Отменить правку"
+            disabled={!undoAvailable}
+            onClick={() => {
+              if (viewRef.current) undo(viewRef.current);
+            }}
+          >
+            <Undo2 aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Повторить правку"
+            title="Повторить правку"
+            disabled={!redoAvailable}
+            onClick={() => {
+              if (viewRef.current) redo(viewRef.current);
+            }}
+          >
+            <Redo2 aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </>
   );
 }

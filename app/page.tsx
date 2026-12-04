@@ -31,6 +31,7 @@ import {
   type TaskGroup,
 } from '@/lib/data';
 import { dateKey, shiftedDay } from '@/lib/date-time';
+import type { NoteTextHistory } from '@/lib/note-text-history';
 import {
   recentDeletions,
   restoreDeletion,
@@ -121,7 +122,6 @@ type UndoState = {
   message: string;
   restore: (current: AppData) => AppData;
   visible: boolean;
-  noteContentId?: string;
   deletedId?: string;
 } | null;
 
@@ -183,7 +183,7 @@ export default function Home() {
   const [now, setNow] = useState(() => Date.now());
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const [undo, setUndo] = useState<UndoState>(null);
-  const noteEditSessionRef = useRef<{ initial: Note } | null>(null);
+  const newNoteIdRef = useRef<string | null>(null);
   const [syncPanelOpen, setSyncPanelOpen] = useState(false);
   const [scheduleExpanded, setScheduleExpanded] = useState<
     Record<string, boolean>
@@ -281,9 +281,8 @@ export default function Home() {
   function registerUndo(
     message: string,
     restore: (current: AppData) => AppData,
-    noteContentId?: string,
   ) {
-    setUndo({ message, restore, visible: true, noteContentId });
+    setUndo({ message, restore, visible: true });
   }
 
   function deleteWithRecovery(
@@ -731,11 +730,31 @@ export default function Home() {
     commit((current) => updateNoteInData(current, id, change));
   }
 
+  function updateNoteContent(
+    id: string,
+    content: string,
+    history?: NoteTextHistory,
+  ) {
+    if (!dataRef.current?.notes.some((note) => note.id === id)) return;
+    if (newNoteIdRef.current === id && content.trim())
+      newNoteIdRef.current = null;
+    commit(
+      (current) =>
+        updateNoteInData(current, id, (note) => ({ ...note, content })),
+      history
+        ? (current) => ({
+            ...current,
+            noteHistory: { ...current.noteHistory, [id]: history },
+          })
+        : undefined,
+    );
+  }
+
   function createNote() {
     const id = uid();
     const note: Note = { id, title: '', content: '', color: 'white' };
     commit((current) => prependNote(current, note));
-    noteEditSessionRef.current = { initial: note };
+    newNoteIdRef.current = id;
     setOpenNoteId(id);
   }
 
@@ -744,46 +763,17 @@ export default function Home() {
       (candidate) => candidate.id === id,
     );
     if (!note) return;
-    noteEditSessionRef.current = { initial: note };
+    newNoteIdRef.current = null;
     setOpenNoteId(id);
   }
 
   function closeNote(id: string) {
-    const current = dataRef.current;
-    const index = current?.notes.findIndex((note) => note.id === id) ?? -1;
-    const note = index >= 0 ? current!.notes[index] : undefined;
-    const session =
-      noteEditSessionRef.current?.initial.id === id
-        ? noteEditSessionRef.current
-        : null;
-
-    if (note && isEmptyNote(note)) {
-      if (session && !isEmptyNote(session.initial)) {
-        deleteWithRecovery(
-          'Заметка удалена',
-          { kind: 'note', note: session.initial },
-          index,
-          (data) => removeNoteFromData(data, id),
-        );
-      } else {
-        commit((data) => removeNoteFromData(data, id));
-      }
-    } else if (note && session && note.content !== session.initial.content) {
-      const previousContent = session.initial.content;
-      const savedContent = note.content;
-      registerUndo(
-        'Изменение текста сохранено',
-        (data) =>
-          updateNoteInData(data, id, (currentNote) =>
-            currentNote.content === savedContent
-              ? { ...currentNote, content: previousContent }
-              : currentNote,
-          ),
-        id,
-      );
-    }
-
-    noteEditSessionRef.current = null;
+    const note = dataRef.current?.notes.find(
+      (candidate) => candidate.id === id,
+    );
+    if (newNoteIdRef.current === id && note && isEmptyNote(note))
+      commit((current) => removeNoteFromData(current, id));
+    newNoteIdRef.current = null;
     setOpenNoteId(null);
   }
 
@@ -792,7 +782,7 @@ export default function Home() {
     const index = current?.notes.findIndex((note) => note.id === id) ?? -1;
     if (!current || index < 0) return;
     const note = current.notes[index];
-    noteEditSessionRef.current = null;
+    newNoteIdRef.current = null;
     deleteWithRecovery(
       'Заметка удалена',
       { kind: 'note', note },
@@ -1147,6 +1137,10 @@ export default function Home() {
             closeNote={closeNote}
             deleteNote={deleteNote}
             updateNote={updateNote}
+            updateContent={updateNoteContent}
+            textHistory={
+              openNote ? local?.noteHistory?.[openNote.id] : undefined
+            }
             createNote={createNote}
             moveNote={moveNote}
             undo={undo}
