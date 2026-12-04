@@ -2267,12 +2267,6 @@ h1 {
   text-align: center;
   color: #7d847f;
 }
-.reviews-intro {
-  max-width: 620px;
-  margin: 8px 0 0;
-  color: #737b76;
-  line-height: 1.5;
-}
 .review-debt {
   margin-top: 28px;
   padding: 20px;
@@ -2304,16 +2298,11 @@ h1 {
   height: 20px;
 }
 .review-debt h2,
+.goals-section > h2,
 .reviews-section-heading h2,
 .review-editor-section h2 {
   margin: 0;
   font-size: 20px;
-}
-.review-debt p,
-.reviews-section-heading p {
-  margin: 4px 0 0;
-  color: #6d756f;
-  font-size: 14px;
 }
 .review-debt-list {
   margin-top: 17px;
@@ -2381,52 +2370,17 @@ h1 {
   background: #fffefb;
 }
 .goal-period-heading {
-  min-height: 43px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  text-transform: capitalize;
 }
-.goal-period-heading > div:first-child {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-.goal-period-heading span,
 .period-review-card header span {
   color: #737b76;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-.goal-period-heading strong {
-  font-size: 14px;
-  font-weight: 650;
-  text-transform: capitalize;
-}
-.goal-period-arrows {
-  display: flex;
-}
-.goal-period-arrows button {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #747c77;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.goal-period-arrows button:hover {
-  background: #ecefe9;
-  color: #39423d;
-}
-.goal-period-arrows svg {
-  width: 16px;
-  height: 16px;
 }
 .review-empty-copy {
   margin: 4px 0 7px;
@@ -3126,9 +3080,6 @@ h1 {
   }
   .review-debt {
     padding: 16px;
-  }
-  .review-debt-heading {
-    align-items: flex-start;
   }
   .goal-period-grid {
     grid-template-columns: 1fr;

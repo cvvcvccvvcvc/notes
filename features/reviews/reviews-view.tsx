@@ -5,9 +5,7 @@ import {
   ArrowLeft,
   CalendarCheck,
   Check,
-  ChevronLeft,
   ChevronDown,
-  ChevronRight,
   Pencil,
   Plus,
   Trash2,
@@ -89,13 +87,6 @@ export function ReviewsView(props: ReviewsViewProps) {
   const [archiveKind, setArchiveKind] = useState<ReviewPeriodKind | 'day'>(
     'day',
   );
-  const [goalPeriods, setGoalPeriods] = useState<
-    Record<ReviewPeriodKind, ReviewPeriod>
-  >(() => ({
-    week: currentReviewPeriod('week', today),
-    month: currentReviewPeriod('month', today),
-    year: currentReviewPeriod('year', today),
-  }));
   const selectedReview = (data.reviews ?? []).find(
     (review) => review.id === selectedReviewId,
   );
@@ -113,13 +104,7 @@ export function ReviewsView(props: ReviewsViewProps) {
   return (
     <section className="reviews-page">
       <div className="page-heading">
-        <div>
-          <h1>Итоги</h1>
-          <p className="reviews-intro">
-            Дневная история остаётся фактом, а здесь из неё складывается
-            главное.
-          </p>
-        </div>
+        <h1>Итоги</h1>
       </div>
 
       <section className={`review-debt ${due.length ? 'has-debt' : ''}`}>
@@ -127,18 +112,7 @@ export function ReviewsView(props: ReviewsViewProps) {
           <div className="review-debt-icon">
             <CalendarCheck />
           </div>
-          <div>
-            <h2>
-              {due.length
-                ? `Нужно подвести итоги · ${due.length}`
-                : 'Итоги подведены'}
-            </h2>
-            <p>
-              {due.length
-                ? 'Пропущенные периоды сохраняются, пока вы их не завершите.'
-                : 'Новых завершившихся периодов пока нет.'}
-            </p>
-          </div>
+          <h2>{due.length ? 'Нужно подвести итоги' : 'Итоги подведены'}</h2>
         </div>
         {due.length > 0 && (
           <div className="review-debt-list">
@@ -168,31 +142,19 @@ export function ReviewsView(props: ReviewsViewProps) {
       </section>
 
       <section className="goals-section">
-        <div className="reviews-section-heading">
-          <div>
-            <h2>Цели</h2>
-            <p>Можно перейти к любому периоду и изменить простой список.</p>
-          </div>
-        </div>
+        <h2>Цели</h2>
         <div className="goal-period-grid">
           {kinds.map((kind) => {
-            const period = goalPeriods[kind];
+            const period = currentReviewPeriod(kind, today);
             return (
               <GoalPeriodEditor
-                key={kind}
+                key={`${kind}:${period.key}`}
                 data={data}
                 period={period}
-                title={kindTitles[kind]}
                 addGoal={props.addGoal}
                 moveGoal={props.moveGoal}
                 updateGoal={props.updateGoal}
                 removeGoal={props.removeGoal}
-                move={(direction) =>
-                  setGoalPeriods((current) => ({
-                    ...current,
-                    [kind]: moveReviewPeriod(current[kind], direction),
-                  }))
-                }
               />
             );
           })}
@@ -238,8 +200,6 @@ export function ReviewsView(props: ReviewsViewProps) {
 function GoalPeriodEditor({
   data,
   period,
-  title,
-  move,
   addGoal,
   moveGoal,
   updateGoal,
@@ -247,8 +207,6 @@ function GoalPeriodEditor({
 }: {
   data: AppData;
   period: ReviewPeriod;
-  title: string;
-  move: (direction: -1 | 1) => void;
   addGoal: ReviewsViewProps['addGoal'];
   moveGoal: ReviewsViewProps['moveGoal'];
   updateGoal: ReviewsViewProps['updateGoal'];
@@ -256,28 +214,7 @@ function GoalPeriodEditor({
 }) {
   return (
     <article className="goal-period-card">
-      <div className="goal-period-heading">
-        <div>
-          <span>{title}</span>
-          <strong>{reviewPeriodLabel(period)}</strong>
-        </div>
-        <div className="goal-period-arrows">
-          <button
-            type="button"
-            aria-label={`Предыдущий период: ${title}`}
-            onClick={() => move(-1)}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            type="button"
-            aria-label={`Следующий период: ${title}`}
-            onClick={() => move(1)}
-          >
-            <ChevronRight />
-          </button>
-        </div>
-      </div>
+      <h3 className="goal-period-heading">{reviewPeriodLabel(period)}</h3>
       <GoalList
         goals={goalsForPeriod(data, period)}
         period={period}
