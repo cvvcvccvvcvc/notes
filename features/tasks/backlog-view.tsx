@@ -1,12 +1,5 @@
 import { cardDragListeners, isCardSurface, useTaskSwipe } from '@/lib/sorting';
-import {
-  ArrowUpToLine,
-  ChevronDown,
-  ChevronUp,
-  MoreHorizontal,
-  Plus,
-  X,
-} from 'lucide-react';
+import { ArrowUpToLine, Check, MoreHorizontal, Plus, X } from 'lucide-react';
 import {
   lazy,
   Suspense,
@@ -28,10 +21,13 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { TaskColorMenu } from '@/features/tasks/task-color-menu';
+import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
+import { ProjectHuePicker } from '@/features/tasks/project-hue-picker';
+import { categoryTint, projectTint } from '@/lib/project-category';
 import { TaskInsertList } from '@/features/tasks/task-insert';
+import { TaskQuickActions } from '@/features/tasks/task-quick-actions';
 import { mobileLayoutMatches } from '@/hooks/use-mobile-layout';
-import type { Task, TaskColor, TaskGroup } from '@/lib/data';
+import type { Task, TaskGroup } from '@/lib/data';
 import { SortableDropZone, SortableItems, SortableRoot } from '@/lib/sorting';
 import {
   hasTaskTitle,
@@ -77,7 +73,7 @@ type BacklogProps = {
   addTask: (groupId: string, afterId?: string | null) => string;
   renameGroup: (id: string, title: string) => void;
   setGroupContent: (id: string, content: string) => void;
-  setGroupColor: (id: string, color?: TaskColor) => void;
+  setGroupHue: (id: string, hue?: number) => void;
   removeGroup: (id: string) => void;
   moveGroup: (id: string, direction: -1 | 1) => void;
   moveGroupTo: (sourceId: string, targetId: string) => void;
@@ -124,11 +120,12 @@ function backlogShortcut(
     edit: () => void;
     navigate: (direction: -1 | 1) => void;
     move: (direction: -1 | 1) => void;
-    take: () => void;
+    finish: () => void;
     discard: () => void;
   },
 ) {
-  if ((event.target as HTMLElement).closest('[role="menu"]')) return false;
+  if ((event.target as HTMLElement).closest('[data-no-drag], [role="menu"]'))
+    return false;
   if (isTextEditor(event.target)) {
     if (
       event.metaKey &&
@@ -160,7 +157,7 @@ function backlogShortcut(
   else if (!event.metaKey) actions.navigate(event.key === 'ArrowUp' ? -1 : 1);
   else if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
     actions.move(event.key === 'ArrowUp' ? -1 : 1);
-  else if (event.key === 'Enter') actions.take();
+  else if (event.key === 'Enter') actions.finish();
   else actions.discard();
   return true;
 }
@@ -332,12 +329,14 @@ export function BacklogView(props: BacklogProps) {
               <X />
             </button>
           )}
+          <ProjectHuePicker
+            project={group}
+            onChange={(hue) => props.setGroupHue(group.id, hue)}
+          />
           <ProjectMenu
-            group={group}
             groupIndex={groupIndex}
             groupCount={props.groups.length}
             onMove={(direction) => moveGroup(group.id, direction)}
-            onSetColor={(color) => props.setGroupColor(group.id, color)}
             onRemove={() => props.removeGroup(group.id)}
           />
         </header>
@@ -360,6 +359,8 @@ export function BacklogView(props: BacklogProps) {
                       <BacklogTaskRow
                         key={task.id}
                         task={task}
+                        project={group}
+                        projects={projects}
                         selected={selectedId === task.id}
                         editing={editingId === task.id}
                         onSelect={() => select(task.id)}
@@ -525,7 +526,8 @@ export function BacklogView(props: BacklogProps) {
         >
           {openGroup && (
             <DialogContent
-              className={`project-dialog ${openGroup.color ? `group-color-${openGroup.color}` : ''}`}
+              className="project-dialog"
+              style={{ backgroundColor: projectTint(openGroup) }}
               showCloseButton={false}
               finalFocus={() =>
                 document
@@ -596,8 +598,12 @@ function SortableProject({
       ref={setNodeRef}
       id={`backlog-group-${group.id}`}
       data-project-group
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`backlog-group ${group.color ? `group-color-${group.color}` : ''} ${selected ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        backgroundColor: projectTint(group),
+      }}
+      className={`backlog-group ${selected ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
     >
       <button
         type="button"
@@ -776,18 +782,14 @@ function ProjectTitle({
 }
 
 function ProjectMenu({
-  group,
   groupIndex,
   groupCount,
   onMove,
-  onSetColor,
   onRemove,
 }: {
-  group: TaskGroup;
   groupIndex: number;
   groupCount: number;
   onMove: (direction: -1 | 1) => void;
-  onSetColor: (color?: TaskColor) => void;
   onRemove: () => void;
 }) {
   return (
@@ -814,12 +816,6 @@ function ProjectMenu({
           <DropdownMenuShortcut>⌘↓</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <TaskColorMenu
-          label="Цвет проекта"
-          color={group.color}
-          onChange={onSetColor}
-        />
-        <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onRemove}>
           Удалить проект → дела в Сегодня
         </DropdownMenuItem>
@@ -837,37 +833,14 @@ function ProjectInformation({
   editorId: string;
   onChange: (content: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
-
-  if (!expanded)
-    return (
-      <button
-        className="project-info-collapsed"
-        type="button"
-        onClick={() => setExpanded(true)}
-      >
-        <span>{projectInfoPreview(group.content ?? '')}</span>
-        <strong>
-          Показать <ChevronDown />
-        </strong>
-      </button>
-    );
-
   return (
     <section className="project-info">
-      <div className="project-info-card">
-        <ProjectInfoEditor
-          id={editorId}
-          value={group.content ?? ''}
-          ariaLabel="Информация о проекте"
-          onChange={onChange}
-        />
-      </div>
-      <div className="project-info-actions">
-        <button type="button" onClick={() => setExpanded(false)}>
-          Скрыть <ChevronUp />
-        </button>
-      </div>
+      <ProjectInfoEditor
+        id={editorId}
+        value={group.content ?? ''}
+        ariaLabel="Информация о проекте"
+        onChange={onChange}
+      />
     </section>
   );
 }
@@ -910,6 +883,8 @@ function ProjectInfoEditor({
 
 function BacklogTaskRow({
   task,
+  project,
+  projects,
   selected,
   editing,
   onSelect,
@@ -926,6 +901,8 @@ function BacklogTaskRow({
   onDiscard,
 }: {
   task: Task;
+  project: TaskGroup;
+  projects: TaskGroup[];
   selected: boolean;
   editing: boolean;
   onSelect: () => void;
@@ -974,7 +951,7 @@ function BacklogTaskRow({
       edit: onEdit,
       navigate: onNavigate,
       move: hasName ? onMove : () => {},
-      take: hasName ? onTake : () => {},
+      finish: hasName ? onFinish : () => {},
       discard: onDiscard,
     });
   }
@@ -987,8 +964,12 @@ function BacklogTaskRow({
       {...cardDragListeners(listeners, editing)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`backlog-task ${task.color ? `task-color-${task.color}` : ''} ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        backgroundColor: categoryTint(task, projects, project),
+      }}
+      className={`backlog-task ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`}
       onFocusCapture={onSelect}
       onPointerDownCapture={(event) => {
         onSelect();
@@ -1019,42 +1000,56 @@ function BacklogTaskRow({
           <TaskTextPreview text={task.text} revealDescription={selected} />
         </button>
       )}
-      <Button
-        className="backlog-take"
-        variant="outline"
-        title="Перенести в Сегодня · ⌘↵"
-        aria-label="Перенести в Сегодня"
-        disabled={!hasName}
-        onClick={onTake}
-      >
-        <ArrowUpToLine /> <span>В Сегодня</span>
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className="more-button"
-          render={<button type="button" aria-label="Действия с делом" />}
-        >
-          <MoreHorizontal />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="task-menu" align="end">
-          <DropdownMenuItem disabled={!canMoveUp} onClick={() => onMove(-1)}>
-            Переместить вверх
-            <DropdownMenuShortcut>⌘↑</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!canMoveDown} onClick={() => onMove(1)}>
-            Переместить вниз
-            <DropdownMenuShortcut>⌘↓</DropdownMenuShortcut>
-          </DropdownMenuItem>
-          <TaskColorMenu
-            color={task.color}
-            onChange={(color) => onUpdate((current) => ({ ...current, color }))}
-          />
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={onDiscard}>
-            Убрать<DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="task-actions backlog-task-actions">
+        <TaskQuickActions
+          disabled={!hasName}
+          onFinish={onFinish}
+          onDiscard={onDiscard}
+        />
+        <ProjectCategoryMenu
+          projects={projects}
+          projectId={task.projectId === undefined ? project.id : task.projectId}
+          disabled={!hasName}
+          onChange={(projectId) =>
+            onUpdate((current) => ({ ...current, projectId }))
+          }
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="more-button"
+            render={
+              <button
+                type="button"
+                data-no-drag
+                aria-label="Действия с делом"
+              />
+            }
+          >
+            <MoreHorizontal />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="task-menu" align="end">
+            <DropdownMenuItem disabled={!canMoveUp} onClick={() => onMove(-1)}>
+              Переместить вверх
+              <DropdownMenuShortcut>⌘↑</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!canMoveDown} onClick={() => onMove(1)}>
+              Переместить вниз
+              <DropdownMenuShortcut>⌘↓</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!hasName} onClick={onFinish}>
+              <Check /> Завершить{' '}
+              <DropdownMenuShortcut>⌘↵</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!hasName} onClick={onTake}>
+              <ArrowUpToLine /> Перенести в Сегодня
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={onDiscard}>
+              Убрать<DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </article>
   );
 }

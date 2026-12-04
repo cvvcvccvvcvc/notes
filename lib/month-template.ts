@@ -319,6 +319,9 @@ export function acceptTemplateSuggestion(
     intervals: [],
     ...(parsed ? { plannedStart: parsed.plannedStart } : {}),
     ...(suggestion.rule.color ? { color: suggestion.rule.color } : {}),
+    ...(suggestion.rule.projectId !== undefined
+      ? { projectId: suggestion.rule.projectId }
+      : {}),
     ...(suggestion.rule.autoComplete ? { autoComplete: true } : {}),
   };
   return {

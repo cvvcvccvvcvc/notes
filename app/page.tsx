@@ -26,7 +26,6 @@ import {
   type ReviewResult,
   type Rule,
   type Task,
-  type TaskColor,
   type TaskGroup,
 } from '@/lib/data';
 import { dateKey, shiftedDay } from '@/lib/date-time';
@@ -397,10 +396,6 @@ export default function Home() {
     );
   }
 
-  function setTaskColor(day: string, id: string, color?: TaskColor) {
-    updateTask(day, id, (task) => ({ ...task, color }));
-  }
-
   function sendTaskToBacklog(day: string, id: string, targetGroupId: string) {
     const tasks = dataRef.current?.schedule[day] ?? [];
     const index = tasks.findIndex((task) => task.id === id);
@@ -467,9 +462,11 @@ export default function Home() {
     );
   }
 
-  function setBacklogGroupColor(id: string, color?: TaskColor) {
+  function setBacklogGroupHue(id: string, pastelHue?: number) {
     updateBacklog((groups) =>
-      groups.map((group) => (group.id === id ? { ...group, color } : group)),
+      groups.map((group) =>
+        group.id === id ? { ...group, pastelHue, color: undefined } : group,
+      ),
     );
   }
 
@@ -607,7 +604,13 @@ export default function Home() {
           if (!liveTask || candidate.tasks.some((item) => item.id === id))
             return candidate;
           const tasks = [...candidate.tasks];
-          tasks.splice(Math.min(index, tasks.length), 0, liveTask);
+          tasks.splice(Math.min(index, tasks.length), 0, {
+            ...liveTask,
+            projectId:
+              liveTask.projectId === groupId
+                ? task.projectId
+                : liveTask.projectId,
+          });
           return { ...candidate, tasks };
         }),
         schedule: {
@@ -1029,7 +1032,6 @@ export default function Home() {
             moveTask={moveTask}
             dropTask={dropTask}
             moveTaskToDay={moveTaskToDay}
-            setTaskColor={setTaskColor}
             sendTaskToBacklog={sendTaskToBacklog}
             takeFutureTask={takeFutureTask}
             createMonth={createMonth}
@@ -1051,7 +1053,7 @@ export default function Home() {
             addTask={addBacklogTask}
             renameGroup={renameBacklogGroup}
             setGroupContent={setBacklogGroupContent}
-            setGroupColor={setBacklogGroupColor}
+            setGroupHue={setBacklogGroupHue}
             removeGroup={removeBacklogGroup}
             moveGroup={moveBacklogGroup}
             moveGroupTo={moveBacklogGroupTo}
@@ -1079,6 +1081,7 @@ export default function Home() {
         )}
         {view === 'templates' && (
           <TemplatesView
+            projects={data.backlog ?? []}
             rules={data.monthPlanning?.rules ?? []}
             today={new Date(now)}
             addRule={addMonthTemplateRule}

@@ -9,7 +9,6 @@ import {
   Clock3,
   MoreHorizontal,
   Plus,
-  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { InlineTime } from './inline-time';
@@ -29,9 +28,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { TaskColorMenu } from '@/features/tasks/task-color-menu';
+import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
+import { categoryTint } from '@/lib/project-category';
 import { TaskInsertList } from '@/features/tasks/task-insert';
-import type { AppData, Task, TaskColor, TaskGroup } from '@/lib/data';
+import { TaskQuickActions } from '@/features/tasks/task-quick-actions';
+import type { AppData, Task, TaskGroup } from '@/lib/data';
 import {
   dateKey,
   ruDate,
@@ -161,7 +162,6 @@ type ScheduleProps = {
     targetDay: string,
     targetId?: string,
   ) => void;
-  setTaskColor: (day: string, id: string, color?: TaskColor) => void;
   sendTaskToBacklog: (day: string, id: string, targetGroupId: string) => void;
   takeFutureTask: (day: string, id: string) => void;
   createMonth: (month: string) => void;
@@ -187,7 +187,6 @@ type TaskInteractions = {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onToggleTimer?: () => void;
-  onSetColor: (color?: TaskColor) => void;
   onSetTime: () => void;
   timeEditing: boolean;
   onCloseTime: () => void;
@@ -198,29 +197,18 @@ type TaskInteractions = {
   onDiscard: () => void;
 };
 
-function AutoCompleteButton({
+function AutoCompleteItem({
   task,
   onToggle,
 }: {
   task: Task;
   onToggle: () => void;
 }) {
-  const label = task.autoComplete
-    ? 'Отключить автоматическое завершение'
-    : 'Автоматически завершить в конце дня';
   return (
-    <button
-      type="button"
-      data-no-drag
-      className={`auto-complete-button ${task.autoComplete ? 'active' : ''}`}
-      title={label}
-      aria-label={label}
-      aria-pressed={Boolean(task.autoComplete)}
-      disabled={!hasTaskTitle(task.text)}
-      onClick={onToggle}
-    >
+    <DropdownMenuItem disabled={!hasTaskTitle(task.text)} onClick={onToggle}>
       <CalendarCheck2 aria-hidden="true" />
-    </button>
+      {task.autoComplete ? 'Выключить автозавершение' : 'Завершать в конце дня'}
+    </DropdownMenuItem>
   );
 }
 
@@ -301,6 +289,7 @@ export function ScheduleView(props: ScheduleProps) {
   }
   const suggestionsFor = (day: string) => (
     <TemplateSuggestions
+      projects={data.backlog ?? []}
       suggestions={suggestionsByDay.get(day) ?? []}
       onAccept={props.acceptSuggestion}
       onSkip={props.skipSuggestion}
@@ -494,7 +483,6 @@ export function ScheduleView(props: ScheduleProps) {
       timeEditing: timeEditingId === id,
       onCloseTime: () => setTimeEditingId(null),
       onAddBelow: () => addAndEdit(day, id),
-      onSetColor: (color?: TaskColor) => props.setTaskColor(day, id, color),
       onSendToBacklog: (targetGroupId: string) => {
         selectAfterRemoval(day, id);
         props.sendTaskToBacklog(day, id, targetGroupId);
@@ -556,6 +544,7 @@ export function ScheduleView(props: ScheduleProps) {
           </div>
         </div>
         <RulesPanel
+          projects={data.backlog ?? []}
           rules={props.rules}
           addRule={props.addRule}
           updateRule={props.updateRule}
@@ -670,7 +659,6 @@ function FutureTaskRow({
   onMove,
   canMoveUp,
   canMoveDown,
-  onSetColor,
   onSetTime,
   timeEditing,
   onCloseTime,
@@ -709,8 +697,12 @@ function FutureTaskRow({
       {...cardDragListeners(listeners, editing)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`future-task ${task.color ? `task-color-${task.color}` : ''} ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        backgroundColor: categoryTint(task, data.backlog ?? []),
+      }}
+      className={`future-task ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`}
       onFocusCapture={onSelect}
       onPointerDownCapture={(event) => {
         onSelect();
@@ -772,13 +764,12 @@ function FutureTaskRow({
       >
         <ArrowUpToLine />
       </Button>
-      <AutoCompleteButton
-        task={task}
-        onToggle={() =>
-          updateTask(day, task.id, (current) => ({
-            ...current,
-            autoComplete: !current.autoComplete,
-          }))
+      <ProjectCategoryMenu
+        projects={data.backlog ?? []}
+        projectId={task.projectId}
+        disabled={!hasName}
+        onChange={(projectId) =>
+          updateTask(day, task.id, (current) => ({ ...current, projectId }))
         }
       />
       <DropdownMenu>
@@ -810,7 +801,15 @@ function FutureTaskRow({
               ? `Начало: ${task.plannedStart}`
               : 'Назначить время'}
           </DropdownMenuItem>
-          <TaskColorMenu color={task.color} onChange={onSetColor} />
+          <AutoCompleteItem
+            task={task}
+            onToggle={() =>
+              updateTask(day, task.id, (current) => ({
+                ...current,
+                autoComplete: !current.autoComplete,
+              }))
+            }
+          />
           <ProjectDestinationMenu
             groups={data.backlog ?? []}
             disabled={!hasName}
@@ -842,7 +841,6 @@ function TaskRow({
   canMoveUp,
   canMoveDown,
   onToggleTimer,
-  onSetColor,
   onSetTime,
   timeEditing,
   onCloseTime,
@@ -887,8 +885,12 @@ function TaskRow({
       {...cardDragListeners(listeners, editing)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`task-row ${task.color ? `task-color-${task.color}` : ''} ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${state === 'running' ? 'running' : ''} ${isDragging ? 'dragging' : ''}`}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        backgroundColor: categoryTint(task, data.backlog ?? []),
+      }}
+      className={`task-row ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${state === 'running' ? 'running' : ''} ${isDragging ? 'dragging' : ''}`}
       onFocusCapture={onSelect}
       onPointerDownCapture={(event) => {
         onSelect();
@@ -944,37 +946,17 @@ function TaskRow({
         )}
       </div>
       <div className="task-actions">
-        <button
-          type="button"
-          data-no-drag
-          className="quick-action quick-finish"
-          aria-label="Завершить дело"
-          title="Завершить дело"
+        <TaskQuickActions
           disabled={!hasName}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={onActivate}
-        >
-          <Check aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          data-no-drag
-          className="quick-action quick-discard"
-          aria-label="Удалить дело без истории"
-          title="Удалить дело без истории"
+          onFinish={onActivate}
+          onDiscard={onDiscard}
+        />
+        <ProjectCategoryMenu
+          projects={data.backlog ?? []}
+          projectId={task.projectId}
           disabled={!hasName}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={onDiscard}
-        >
-          <X aria-hidden="true" />
-        </button>
-        <AutoCompleteButton
-          task={task}
-          onToggle={() =>
-            updateTask(day, task.id, (current) => ({
-              ...current,
-              autoComplete: !current.autoComplete,
-            }))
+          onChange={(projectId) =>
+            updateTask(day, task.id, (current) => ({ ...current, projectId }))
           }
         />
         <DropdownMenu>
@@ -1026,7 +1008,15 @@ function TaskRow({
                 ? `Начало: ${task.plannedStart}`
                 : 'Назначить время'}
             </DropdownMenuItem>
-            <TaskColorMenu color={task.color} onChange={onSetColor} />
+            <AutoCompleteItem
+              task={task}
+              onToggle={() =>
+                updateTask(day, task.id, (current) => ({
+                  ...current,
+                  autoComplete: !current.autoComplete,
+                }))
+              }
+            />
             <ProjectDestinationMenu
               groups={data.backlog ?? []}
               disabled={!hasName}

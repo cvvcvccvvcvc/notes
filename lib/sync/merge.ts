@@ -25,6 +25,7 @@ type TaskRecord = Entity & {
   text: string;
   intervals: Task['intervals'];
   color: Task['color'];
+  projectId?: Task['projectId'];
   backlogGroupId: Task['backlogGroupId'];
   source: Task['source'];
   plannedStart: Task['plannedStart'];
@@ -37,6 +38,7 @@ type GroupRecord = Entity & {
   title: string;
   content?: string;
   color?: TaskGroup['color'];
+  pastelHue?: TaskGroup['pastelHue'];
 };
 
 type IndexedData = {
@@ -62,6 +64,7 @@ const TASK_FIELDS = [
   'text',
   'intervals',
   'color',
+  'projectId',
   'backlogGroupId',
   'source',
   'location',
@@ -69,8 +72,8 @@ const TASK_FIELDS = [
   'autoComplete',
   'templateRuleId',
 ] as const;
-const GROUP_FIELDS = ['title', 'content', 'color'] as const;
-const RULE_FIELDS = ['text', 'color'] as const;
+const GROUP_FIELDS = ['title', 'content', 'color', 'pastelHue'] as const;
+const RULE_FIELDS = ['text', 'color', 'projectId'] as const;
 const GOAL_FIELDS = ['period', 'text'] as const;
 const REVIEW_FIELDS = [
   'period',
@@ -88,6 +91,8 @@ const NOTE_FIELDS = [
   'attachments',
 ] as const;
 const HISTORY_FIELDS = [
+  'project',
+  'color',
   'templateRuleId',
   'taskId',
   'text',
@@ -98,6 +103,7 @@ const HISTORY_FIELDS = [
 const MONTH_TEMPLATE_RULE_FIELDS = [
   'text',
   'color',
+  'projectId',
   'autoComplete',
   'schedule',
 ] as const;
@@ -683,8 +689,10 @@ function mergeEntityMaps<T extends Entity>(
         localValue[field],
         remoteValue[field],
       );
-      if (mergedField.ok) value[field] = cloneValue(mergedField.value);
-      else {
+      if (mergedField.ok) {
+        if (mergedField.value !== undefined)
+          value[field] = cloneValue(mergedField.value);
+      } else {
         conflicts.push({
           kind: 'field',
           entity,

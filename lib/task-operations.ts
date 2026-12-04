@@ -1,4 +1,5 @@
 import type { AppData, HistoryItem, Task, TaskGroup } from './data';
+import { historyCategory } from './project-category';
 
 export type TaskState = 'idle' | 'running' | 'paused';
 
@@ -69,7 +70,13 @@ export function finishScheduledTask(
       [day]: tasks.filter((candidate) => candidate.id !== id),
     },
     history: [
-      taskHistoryItem(task, historyId, stamp, input.finishedDay ?? day),
+      taskHistoryItem(
+        task,
+        historyId,
+        stamp,
+        input.finishedDay ?? day,
+        data.backlog,
+      ),
       ...data.history,
     ],
   };
@@ -80,12 +87,14 @@ export function taskHistoryItem(
   id: string,
   stamp: number,
   finishedDay: string,
+  projects: readonly TaskGroup[] = [],
 ): HistoryItem {
   return {
     id,
     taskId: task.id,
     ...(task.templateRuleId ? { templateRuleId: task.templateRuleId } : {}),
     text: task.text,
+    ...historyCategory(task, projects),
     finishedAt: stamp,
     finishedDay,
     intervals: pauseTaskAt(task, stamp).intervals,
@@ -523,7 +532,10 @@ export function takeBacklogTask(
     ),
     schedule: {
       ...data.schedule,
-      [today]: [...(data.schedule[today] ?? []), task],
+      [today]: [
+        ...(data.schedule[today] ?? []),
+        task.projectId === undefined ? { ...task, projectId: groupId } : task,
+      ],
     },
   };
 }

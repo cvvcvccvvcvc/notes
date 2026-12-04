@@ -1,13 +1,17 @@
 import { Plus, X } from 'lucide-react';
 
+import type { TaskGroup } from '@/lib/data';
+import { categoryTint } from '@/lib/project-category';
 import type { TemplateSuggestion } from '@/lib/month-template';
 import { TaskTextPreview } from '@/lib/task-text';
 
 export function TemplateSuggestions({
+  projects,
   suggestions,
   onAccept,
   onSkip,
 }: {
+  projects: TaskGroup[];
   suggestions: TemplateSuggestion[];
   onAccept: (ruleId: string, day: string, targetDay: string) => void;
   onSkip: (ruleId: string, day: string) => void;
@@ -18,7 +22,8 @@ export function TemplateSuggestions({
     <div className="template-suggestions">
       {suggestions.map(({ id, day, rule }) => (
         <div
-          className={`task-row template-suggestion ${rule.color ? `task-color-${rule.color}` : ''}`}
+          className="task-row template-suggestion"
+          style={{ backgroundColor: categoryTint(rule, projects) }}
           key={id}
         >
           <div className="task-text task-text-display" title={rule.text}>

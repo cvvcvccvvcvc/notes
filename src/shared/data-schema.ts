@@ -21,6 +21,14 @@ function isDayKey(value: string) {
 const dayKeySchema = z.string().refine(isDayKey, 'Некорректная дата');
 
 const taskColorSchema = z.enum(['blue', 'yellow', 'purple', 'rose']);
+const pastelHueSchema = z.number().int().min(0).max(359);
+const projectIdSchema = idSchema.nullable().optional();
+const projectSnapshotSchema = z.object({
+  id: idSchema,
+  title: z.string().max(10_000),
+  color: taskColorSchema.optional(),
+  pastelHue: pastelHueSchema.optional(),
+});
 const noteColorSchema = z.enum(['teal', 'purple', 'white', 'red']);
 export const noteAttachmentMimeTypeSchema = z.enum([
   'image/png',
@@ -93,6 +101,7 @@ const taskSchema = z.looseObject({
   text: z.string().max(100_000),
   intervals: intervalsSchema,
   color: taskColorSchema.optional(),
+  projectId: projectIdSchema,
   backlogGroupId: idSchema.optional(),
   plannedStart: plannedTimeSchema.optional(),
   autoComplete: z.boolean().optional(),
@@ -109,6 +118,8 @@ const historyItemSchema = z.looseObject({
   templateRuleId: idSchema.optional(),
   taskId: idSchema,
   text: z.string().max(100_000),
+  project: projectSnapshotSchema.optional(),
+  color: taskColorSchema.optional(),
   finishedAt: timestampSchema,
   finishedDay: dayKeySchema.optional(),
   intervals: completedIntervalsSchema,
@@ -137,6 +148,7 @@ const ruleSchema = z.looseObject({
   id: idSchema,
   text: z.string().max(10_000),
   color: taskColorSchema.optional(),
+  projectId: projectIdSchema,
 });
 
 const reviewPeriodSchema = z.discriminatedUnion('kind', [
@@ -176,6 +188,7 @@ const taskGroupSchema = z.looseObject({
   title: z.string().max(10_000),
   content: z.string().max(1_000_000).optional(),
   color: taskColorSchema.optional(),
+  pastelHue: pastelHueSchema.optional(),
   tasks: z.array(taskSchema).max(100_000),
 });
 
@@ -216,6 +229,7 @@ const monthTemplateRuleSchema = z.looseObject({
   id: idSchema,
   text: z.string().max(100_000),
   color: taskColorSchema.optional(),
+  projectId: projectIdSchema,
   autoComplete: z.boolean().optional(),
   schedule: monthTemplateScheduleSchema,
 });

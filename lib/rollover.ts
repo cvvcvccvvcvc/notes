@@ -19,7 +19,9 @@ export function rolloverPastTasks(data: AppData, today: string): AppData {
     const midnight = endOfDay(day);
     for (const task of schedule[day]) {
       if (task.autoComplete)
-        completed.push(taskHistoryItem(task, task.id, midnight - 1, day));
+        completed.push(
+          taskHistoryItem(task, task.id, midnight - 1, day, data.backlog),
+        );
       else carried.push(pauseTaskAt(task, midnight));
     }
     schedule[day] = [];

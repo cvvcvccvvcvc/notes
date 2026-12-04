@@ -2,10 +2,12 @@ import { CalendarCheck2, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
+import { categoryTint } from '@/lib/project-category';
 import type {
   MonthTemplateRule,
   MonthTemplateSchedule,
-  TaskColor,
+  TaskGroup,
 } from '@/lib/data';
 import {
   defaultMonthTemplateSchedule,
@@ -49,19 +51,8 @@ const scheduleKinds: Array<{
   { value: 'annual', label: 'каждый год' },
 ];
 
-const colors: Array<{
-  value?: TaskColor;
-  label: string;
-  className: string;
-}> = [
-  { label: 'Без цвета', className: 'none' },
-  { value: 'blue', label: 'Голубой', className: 'blue' },
-  { value: 'yellow', label: 'Жёлтый', className: 'yellow' },
-  { value: 'purple', label: 'Фиолетовый', className: 'purple' },
-  { value: 'rose', label: 'Розовый', className: 'rose' },
-];
-
 type TemplatesViewProps = {
+  projects: TaskGroup[];
   rules: MonthTemplateRule[];
   today: Date;
   addRule: (kind: MonthTemplateSchedule['kind']) => void;
@@ -101,6 +92,7 @@ function focusRule(id: string, editor = false) {
 }
 
 export function TemplatesView({
+  projects,
   rules,
   today,
   addRule,
@@ -212,7 +204,11 @@ export function TemplatesView({
     <section
       className="templates-page"
       onPointerDownCapture={(event) => {
-        if (!(event.target as HTMLElement).closest('.template-rule')) {
+        if (
+          !(event.target as HTMLElement).closest(
+            '.template-rule, [data-slot="dropdown-menu-content"]',
+          )
+        ) {
           setSelectedId(null);
           setEditingId(null);
         }
@@ -244,8 +240,9 @@ export function TemplatesView({
           return (
             <article
               id={`template-rule-card-${rule.id}`}
-              className={`template-rule ${selected ? 'selected' : ''} ${rule.color ? `template-color-${rule.color}` : ''}`}
+              className={`template-rule ${selected ? 'selected' : ''}`}
               key={rule.id}
+              style={{ backgroundColor: categoryTint(rule, projects) }}
             >
               {editing ? (
                 <div className="template-rule-main">
@@ -479,23 +476,16 @@ export function TemplatesView({
                   </div>
 
                   <div className="template-rule-tools">
-                    <div className="template-color-picker" aria-label="Цвет">
-                      {colors.map((color) => (
-                        <button
-                          key={color.className}
-                          className={`template-color-dot ${color.className} ${rule.color === color.value ? 'selected' : ''}`}
-                          onClick={() =>
-                            updateRule(rule.id, (current) => ({
-                              ...current,
-                              color: color.value,
-                            }))
-                          }
-                          aria-label={color.label}
-                          title={color.label}
-                          onKeyDown={(event) => handleShortcut(event, rule)}
-                        />
-                      ))}
-                    </div>
+                    <ProjectCategoryMenu
+                      projects={projects}
+                      projectId={rule.projectId}
+                      onChange={(projectId) =>
+                        updateRule(rule.id, (current) => ({
+                          ...current,
+                          projectId,
+                        }))
+                      }
+                    />
                     <button
                       className="template-delete"
                       onClick={() => removeSelected(rule.id)}

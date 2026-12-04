@@ -3,20 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-import type { Rule, TaskColor } from '@/lib/data';
+import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
+import type { Rule, TaskGroup } from '@/lib/data';
+import { categoryTint } from '@/lib/project-category';
 import { SortableItems } from '@/lib/sorting';
-
-const colors: Array<{
-  value?: TaskColor;
-  label: string;
-  className: string;
-}> = [
-  { label: 'Без цвета', className: 'none' },
-  { value: 'blue', label: 'Голубой', className: 'blue' },
-  { value: 'yellow', label: 'Жёлтый', className: 'yellow' },
-  { value: 'purple', label: 'Фиолетовый', className: 'purple' },
-  { value: 'rose', label: 'Розовый', className: 'rose' },
-];
 
 const sortableId = (id: string) => `rule:${id}`;
 
@@ -29,12 +19,14 @@ function focusRule(id: string, editor = false) {
 }
 
 export function RulesPanel({
+  projects,
   rules,
   addRule,
   updateRule,
   removeRule,
   moveRule,
 }: {
+  projects: TaskGroup[];
   rules: Rule[];
   addRule: () => string;
   updateRule: (id: string, change: (rule: Rule) => Rule) => void;
@@ -49,7 +41,12 @@ export function RulesPanel({
 
   useEffect(() => {
     function clearSelection(event: PointerEvent) {
-      if ((event.target as HTMLElement).closest('.rules-panel')) return;
+      if (
+        (event.target as HTMLElement).closest(
+          '.rules-panel, [data-slot="dropdown-menu-content"]',
+        )
+      )
+        return;
       if (
         editingId &&
         !rules.find((rule) => rule.id === editingId)?.text.trim()
@@ -142,7 +139,11 @@ export function RulesPanel({
       className={`rules-panel ${mobileExpanded ? 'mobile-expanded' : ''}`}
       aria-label="Планы"
       onPointerDownCapture={(event) => {
-        if (!(event.target as HTMLElement).closest('[data-rule-card]')) {
+        if (
+          !(event.target as HTMLElement).closest(
+            '[data-rule-card], [data-slot="dropdown-menu-content"]',
+          )
+        ) {
           if (editingId) stopEditing(editingId, false);
           setSelectedId(null);
           setEditingId(null);
@@ -203,6 +204,7 @@ export function RulesPanel({
               <SortableRule
                 key={rule.id}
                 rule={rule}
+                projects={projects}
                 selected={selectedId === rule.id}
                 editing={editingId === rule.id}
                 onSelect={() => {
@@ -215,8 +217,8 @@ export function RulesPanel({
                 onChange={(text) =>
                   updateRule(rule.id, (current) => ({ ...current, text }))
                 }
-                onSetColor={(color) =>
-                  updateRule(rule.id, (current) => ({ ...current, color }))
+                onSetProject={(projectId) =>
+                  updateRule(rule.id, (current) => ({ ...current, projectId }))
                 }
                 onKeyDown={(event) => handleShortcut(event, rule.id)}
               />
@@ -242,6 +244,7 @@ export function RulesPanel({
 
 function SortableRule({
   rule,
+  projects,
   selected,
   editing,
   onSelect,
@@ -249,10 +252,11 @@ function SortableRule({
   onStopEditing,
   onRemove,
   onChange,
-  onSetColor,
+  onSetProject,
   onKeyDown,
 }: {
   rule: Rule;
+  projects: TaskGroup[];
   selected: boolean;
   editing: boolean;
   onSelect: () => void;
@@ -260,7 +264,7 @@ function SortableRule({
   onStopEditing: () => void;
   onRemove: () => void;
   onChange: (text: string) => void;
-  onSetColor: (color?: TaskColor) => void;
+  onSetProject: (projectId: string | null) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
 }) {
   const {
@@ -271,8 +275,12 @@ function SortableRule({
     transition,
     isDragging,
   } = useSortable({ id: sortableId(rule.id) });
-  const className = `rule-card ${rule.color ? `rule-color-${rule.color}` : ''} ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`;
-  const style = { transform: CSS.Translate.toString(transform), transition };
+  const className = `rule-card ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`;
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    transition,
+    backgroundColor: categoryTint(rule, projects),
+  };
 
   return (
     <div ref={setNodeRef} data-rule-card className={className} style={style}>
@@ -311,19 +319,13 @@ function SortableRule({
         <X aria-hidden="true" />
       </button>
       {selected && (
-        <fieldset className="rule-color-picker" aria-label="Цвет плана">
-          {colors.map((color) => (
-            <button
-              key={color.className}
-              type="button"
-              className={`rule-color-dot ${color.className} ${rule.color === color.value ? 'selected' : ''}`}
-              title={color.label}
-              aria-label={color.label}
-              aria-pressed={rule.color === color.value}
-              onClick={() => onSetColor(color.value)}
-            />
-          ))}
-        </fieldset>
+        <div className="rule-project-picker">
+          <ProjectCategoryMenu
+            projects={projects}
+            projectId={rule.projectId}
+            onChange={onSetProject}
+          />
+        </div>
       )}
     </div>
   );
