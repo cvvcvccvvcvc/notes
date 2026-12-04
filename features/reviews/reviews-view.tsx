@@ -4,9 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowLeft,
   CalendarCheck,
-  Check,
   ChevronDown,
-  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -20,13 +18,7 @@ import type {
   ReviewPeriodKind,
   ReviewResult,
 } from '@/lib/data';
-import {
-  dateKey,
-  minutesLabel,
-  ruDate,
-  ruShortDate,
-  ruTime,
-} from '@/lib/date-time';
+import { dateKey, ruDate, ruShortDate } from '@/lib/date-time';
 import { projectTint } from '@/lib/project-category';
 import {
   currentReviewPeriod,
@@ -38,15 +30,11 @@ import {
   moveReviewPeriod,
   reviewForPeriod,
   reviewPeriodLabel,
-  reviewPeriodRange,
   sourceReviewsForPeriod,
 } from '@/lib/review-operations';
-import {
-  splitTaskText,
-  TaskTextEditor,
-  TaskTextPreview,
-} from '@/lib/task-text';
+import { splitTaskText, TaskTextEditor } from '@/lib/task-text';
 import { cardDragListeners, isCardSurface, SortableList } from '@/lib/sorting';
+import { ReviewArchive, type ArchiveKind } from './review-archive';
 
 type ReviewsViewProps = {
   data: AppData;
@@ -73,23 +61,26 @@ const kindTitles: Record<ReviewPeriodKind, string> = {
   month: 'Месяц',
   year: 'Год',
 };
-const archiveTitles: Record<ReviewPeriodKind | 'day', string> = {
-  day: 'Дни',
-  week: 'Недели',
-  month: 'Месяцы',
-  year: 'Годы',
-};
-
 export function ReviewsView(props: ReviewsViewProps) {
   const { data, now } = props;
   const today = dateKey(new Date(now));
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
-  const [archiveKind, setArchiveKind] = useState<ReviewPeriodKind | 'day'>(
-    'day',
+  const [archiveKind, setArchiveKind] = useState<ArchiveKind>('day');
+  const [collapsedPeriods, setCollapsedPeriods] = useState<ReadonlySet<string>>(
+    () => new Set(),
   );
   const selectedReview = (data.reviews ?? []).find(
     (review) => review.id === selectedReviewId,
   );
+
+  function toggleArchivePeriod(key: string) {
+    setCollapsedPeriods((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   if (selectedReview)
     return (
@@ -161,38 +152,15 @@ export function ReviewsView(props: ReviewsViewProps) {
         </div>
       </section>
 
-      <section className="reviews-archive">
-        <div className="reviews-section-heading archive-heading">
-          <h2>Архив</h2>
-          <div
-            className="review-tabs"
-            role="tablist"
-            aria-label="Период итогов"
-          >
-            {(['day', ...kinds] as const).map((kind) => (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={archiveKind === kind}
-                className={archiveKind === kind ? 'active' : ''}
-                key={kind}
-                onClick={() => setArchiveKind(kind)}
-              >
-                {archiveTitles[kind]}
-              </button>
-            ))}
-          </div>
-        </div>
-        {archiveKind === 'day' ? (
-          <DayArchive data={data} now={now} />
-        ) : (
-          <PeriodArchive
-            data={data}
-            kind={archiveKind}
-            edit={(review) => setSelectedReviewId(review.id)}
-          />
-        )}
-      </section>
+      <ReviewArchive
+        data={data}
+        now={now}
+        kind={archiveKind}
+        selectKind={setArchiveKind}
+        collapsed={collapsedPeriods}
+        togglePeriod={toggleArchivePeriod}
+        editReview={setSelectedReviewId}
+      />
     </section>
   );
 }
@@ -718,128 +686,5 @@ function ReviewEditor({
         </button>
       </footer>
     </section>
-  );
-}
-
-function DayArchive({ data, now }: { data: AppData; now: number }) {
-  const days = data.history.reduce<Record<string, AppData['history']>>(
-    (groups, item) => {
-      (groups[historyItemDay(item)] ??= []).push(item);
-      return groups;
-    },
-    {},
-  );
-  const entries = Object.entries(days).sort(([left], [right]) =>
-    right.localeCompare(left),
-  );
-  if (!entries.length)
-    return <div className="empty-history">Пока ничего не завершено.</div>;
-
-  return (
-    <div className="history-days">
-      {entries.map(([day, items]) => (
-        <section className="history-day" key={day}>
-          <h3>{ruDate.format(new Date(`${day}T12:00:00`))}</h3>
-          <div className="history-list">
-            {[...items]
-              .sort((left, right) => left.finishedAt - right.finishedAt)
-              .map((item) => {
-                const total = item.intervals.reduce(
-                  (sum, interval) =>
-                    sum + ((interval.end ?? now) - interval.start),
-                  0,
-                );
-                const first = item.intervals[0]?.start;
-                const last = item.intervals.at(-1)?.end ?? item.finishedAt;
-                return (
-                  <article
-                    key={item.id}
-                    style={{
-                      backgroundColor: projectTint(item.project ?? item),
-                    }}
-                    title={item.project?.title || 'Без проекта'}
-                  >
-                    <Check />
-                    <div className="history-task">
-                      <TaskTextPreview text={item.text} revealDescription />
-                      <p>
-                        {first
-                          ? `${ruTime.format(first)}–${ruTime.format(last)} · ${minutesLabel(total)}`
-                          : `${ruTime.format(item.finishedAt)} · завершено`}
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function PeriodArchive({
-  data,
-  kind,
-  edit,
-}: {
-  data: AppData;
-  kind: ReviewPeriodKind;
-  edit: (review: PeriodReview) => void;
-}) {
-  const reviews = (data.reviews ?? [])
-    .filter(
-      (review) => review.period.kind === kind && review.status === 'completed',
-    )
-    .sort((left, right) =>
-      reviewPeriodRange(right.period).end.localeCompare(
-        reviewPeriodRange(left.period).end,
-      ),
-    );
-  if (!reviews.length)
-    return <div className="empty-history">Пока нет подведённых итогов.</div>;
-
-  return (
-    <div className="period-review-list">
-      {reviews.map((review) => {
-        const results = review.results.filter(
-          (result) => result.included && result.text.trim(),
-        );
-        return (
-          <article className="period-review-card" key={review.id}>
-            <header>
-              <div>
-                <span>{kindTitles[kind]}</span>
-                <h3>{reviewPeriodLabel(review.period)}</h3>
-              </div>
-              <button type="button" onClick={() => edit(review)}>
-                <Pencil /> Редактировать
-              </button>
-            </header>
-            {review.goalSnapshot.length > 0 && (
-              <div className="period-review-goals">
-                <strong>Цели периода</strong>
-                <ul>
-                  {review.goalSnapshot.map((goal, index) => (
-                    <li key={`${index}:${goal}`}>{goal}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {results.length ? (
-              <ul className="period-review-results">
-                {results.map((result) => (
-                  <li key={result.id}>{result.text}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="review-empty-copy">
-                Значимых результатов не добавлено.
-              </p>
-            )}
-          </article>
-        );
-      })}
-    </div>
   );
 }
