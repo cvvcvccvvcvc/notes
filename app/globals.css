@@ -1613,33 +1613,87 @@ h1 {
   width: 30px;
   height: 32px;
   padding: 0;
-  border: 1px solid rgb(75 92 82 / 18%);
+  border: 1px solid transparent;
   border-radius: 7px;
-  background: rgb(255 255 255 / 58%);
+  background: transparent;
   color: #59655b;
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
-.template-weekdays button.active {
-  border-color: #73a697;
-  background: #e8f1eb;
-  color: #236e5b;
-  font-weight: 700;
+.template-weekdays button:hover:not(:disabled),
+.template-weekdays button:focus-visible {
+  border-color: #a0afa5;
+}
+.template-weekdays button[aria-pressed='true'] {
+  border-color: #b2cabc;
+  background: #dcebe2;
+  color: #255e48;
+  font-weight: 650;
+}
+.template-weekdays button[aria-pressed='true']:hover:not(:disabled) {
+  border-color: #72a58c;
 }
 .template-weekdays button:disabled {
   cursor: default;
 }
-.template-rule select,
+.template-choice,
 .template-date-field input {
   min-height: 32px;
-  padding: 0 8px;
-  border: 1px solid rgb(75 92 82 / 18%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 58%);
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
   color: #424944;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+}
+.template-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.template-choice:hover,
+.template-choice:focus-visible,
+.template-choice[data-popup-open],
+.template-date-field input:hover,
+.template-date-field input:focus-visible {
+  border-color: #a0afa5;
+}
+.template-choice svg {
+  width: 13px;
+  height: 13px;
+  color: #69756e;
+  transition: rotate 120ms ease;
+}
+.template-choice[data-popup-open] svg {
+  rotate: 180deg;
+}
+.template-choice-menu {
+  width: max-content;
+  max-width: min(250px, calc(100vw - 24px));
+}
+.template-choice-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  outline: 0;
+  color: #424944;
+  font-size: 13px;
+  cursor: pointer;
+}
+.template-choice-option[data-highlighted] {
+  background: #eff0ec;
+}
+.template-choice-option svg {
+  width: 14px;
+  height: 14px;
+  color: #236e5b;
 }
 .template-date-field {
   display: flex;
@@ -1647,10 +1701,6 @@ h1 {
   gap: 7px;
   color: #7b827e;
   font-size: 12px;
-}
-.template-annual-date {
-  display: flex;
-  gap: 5px;
 }
 .template-rule-tools {
   display: flex;
@@ -1681,6 +1731,9 @@ h1 {
 .template-row-tool svg {
   width: 15px;
   height: 15px;
+}
+.template-auto-complete[aria-pressed='true'] {
+  color: #236e5b;
 }
 .template-delete {
   width: 30px;

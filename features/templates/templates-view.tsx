@@ -13,54 +13,21 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
 import { categoryTint, projectTint } from '@/lib/project-category';
-import { cardDragListeners, SortableList } from '@/lib/sorting';
+import {
+  cardDragListeners,
+  SortableDropZone,
+  SortableList,
+} from '@/lib/sorting';
 import type {
   MonthTemplateRule,
   MonthTemplateSchedule,
   TaskGroup,
 } from '@/lib/data';
+import { groupMonthTemplateRules } from '@/lib/month-template';
 import {
-  defaultMonthTemplateSchedule,
-  groupMonthTemplateRules,
-  weeklyTemplateDays,
-} from '@/lib/month-template';
-
-const weekdays = [
-  'воскресенье',
-  'понедельник',
-  'вторник',
-  'среда',
-  'четверг',
-  'пятница',
-  'суббота',
-];
-const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
-const shortWeekdays = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
-
-const months = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-];
-
-const scheduleKinds: Array<{
-  value: MonthTemplateSchedule['kind'];
-  label: string;
-}> = [
-  { value: 'daily', label: 'каждый день' },
-  { value: 'weekly', label: 'каждую неделю' },
-  { value: 'monthly', label: 'каждый месяц' },
-  { value: 'annual', label: 'каждый год' },
-];
+  templateScheduleLabel,
+  TemplateScheduleFields,
+} from './template-schedule-fields';
 
 export type TemplateLayout = { grouped: boolean; collapsed: (string | null)[] };
 
@@ -78,23 +45,6 @@ type TemplatesViewProps = {
   removeRule: (id: string) => void;
   moveRule: (sourceId: string, targetId: string) => void;
 };
-
-function scheduleLabel(schedule: MonthTemplateSchedule) {
-  if (schedule.kind === 'daily') return 'каждый день';
-  if (schedule.kind === 'weekly') {
-    const days = weeklyTemplateDays(schedule);
-    if (days.length === 1) return `${weekdays[days[0]]}, каждую неделю`;
-    return `${weekdayOrder
-      .filter((day) => days.includes(day))
-      .map((day) => shortWeekdays[day])
-      .join(', ')} · каждую неделю`;
-  }
-  if (schedule.kind === 'monthly')
-    return `${schedule.day}-е число каждого месяца`;
-  if (schedule.kind === 'fortnightly')
-    return `раз в две недели · ${schedule.anchorDay}`;
-  return `${schedule.day} ${months[schedule.month - 1]}, каждый год`;
-}
 
 function focusRule(id: string, editor = false) {
   requestAnimationFrame(() =>
@@ -261,14 +211,10 @@ export function TemplatesView({
   function renderRules(entries: MonthTemplateRule[]) {
     return (
       <SortableList items={entries.map((rule) => rule.id)} onMove={moveRule}>
-        <div className="template-rules" data-sort-container>
+        <SortableDropZone id="template-rule-list" className="template-rules">
           {entries.map((rule, index) => {
             const selected = selectedId === rule.id;
             const editing = editingId === rule.id;
-            const selectedDays =
-              rule.schedule.kind === 'weekly'
-                ? weeklyTemplateDays(rule.schedule)
-                : [];
             const autoLabel = rule.autoComplete
               ? 'Отключить автозавершение'
               : 'Автоматически завершать в конце дня';
@@ -301,7 +247,7 @@ export function TemplatesView({
                       {rule.autoComplete && (
                         <CalendarCheck2 aria-hidden="true" />
                       )}
-                      {scheduleLabel(rule.schedule)}
+                      {templateScheduleLabel(rule.schedule)}
                     </span>
                     <ChevronDown
                       className="template-rule-chevron"
@@ -313,7 +259,7 @@ export function TemplatesView({
                     id={`template-rule-${rule.id}`}
                     className="template-rule-main"
                     type="button"
-                    aria-label={`${rule.text || 'Без названия'}. ${scheduleLabel(rule.schedule)}${rule.autoComplete ? '. Автозавершение включено' : ''}`}
+                    aria-label={`${rule.text || 'Без названия'}. ${templateScheduleLabel(rule.schedule)}${rule.autoComplete ? '. Автозавершение включено' : ''}`}
                     data-task-focus
                     aria-expanded={selected}
                     onClick={() => toggleRule(rule.id)}
@@ -327,7 +273,7 @@ export function TemplatesView({
                       {rule.autoComplete && (
                         <CalendarCheck2 aria-hidden="true" />
                       )}
-                      {scheduleLabel(rule.schedule)}
+                      {templateScheduleLabel(rule.schedule)}
                     </span>
                     <ChevronDown
                       className="template-rule-chevron"
@@ -338,179 +284,22 @@ export function TemplatesView({
 
                 {selected && (
                   <div className="template-rule-controls">
-                    <div className="template-rule-settings">
-                      <select
-                        value={rule.schedule.kind}
-                        aria-label="Повтор"
-                        onKeyDown={(event) => handleShortcut(event, rule)}
-                        onChange={(event) =>
-                          updateRule(rule.id, (current) => ({
-                            ...current,
-                            schedule: defaultMonthTemplateSchedule(
-                              event.target
-                                .value as MonthTemplateSchedule['kind'],
-                              today,
-                            ),
-                          }))
+                    <TemplateScheduleFields
+                      schedule={rule.schedule}
+                      today={today}
+                      update={(change) => updateRule(rule.id, change)}
+                    />
+                    <div className="template-rule-tools">
+                      <ProjectCategoryMenu
+                        projects={projects}
+                        projectId={rule.projectId}
+                        onChange={(projectId) =>
+                          changeProject(rule.id, projectId)
                         }
-                      >
-                        {rule.schedule.kind === 'fortnightly' && (
-                          <option value="fortnightly">
-                            раз в две недели (старое правило)
-                          </option>
-                        )}
-                        {scheduleKinds.map((kind) => (
-                          <option value={kind.value} key={kind.value}>
-                            {kind.label}
-                          </option>
-                        ))}
-                      </select>
-
-                      {rule.schedule.kind === 'weekly' && (
-                        <fieldset
-                          className="template-weekdays"
-                          aria-label="Дни недели"
-                        >
-                          {weekdayOrder.map((day) => {
-                            const active = selectedDays.includes(day);
-                            return (
-                              <button
-                                key={day}
-                                type="button"
-                                className={active ? 'active' : ''}
-                                title={weekdays[day]}
-                                aria-label={weekdays[day]}
-                                aria-pressed={active}
-                                disabled={active && selectedDays.length === 1}
-                                onClick={() =>
-                                  updateRule(rule.id, (current) => {
-                                    if (current.schedule.kind !== 'weekly')
-                                      return current;
-                                    const days = weeklyTemplateDays(
-                                      current.schedule,
-                                    );
-                                    const nextDays = days.includes(day)
-                                      ? days.filter((item) => item !== day)
-                                      : [...days, day].sort((a, b) => a - b);
-                                    if (!nextDays.length) return current;
-                                    return {
-                                      ...current,
-                                      schedule: {
-                                        kind: 'weekly',
-                                        weekdays: nextDays,
-                                      },
-                                    };
-                                  })
-                                }
-                              >
-                                {shortWeekdays[day]}
-                              </button>
-                            );
-                          })}
-                        </fieldset>
-                      )}
-
-                      {rule.schedule.kind === 'monthly' && (
-                        <select
-                          value={rule.schedule.day}
-                          aria-label="Число месяца"
-                          onKeyDown={(event) => handleShortcut(event, rule)}
-                          onChange={(event) =>
-                            updateRule(rule.id, (current) => ({
-                              ...current,
-                              schedule: {
-                                kind: 'monthly',
-                                day: Number(event.target.value),
-                              },
-                            }))
-                          }
-                        >
-                          {Array.from(
-                            { length: 31 },
-                            (_, index) => index + 1,
-                          ).map((day) => (
-                            <option value={day} key={day}>
-                              {day}-е число
-                            </option>
-                          ))}
-                        </select>
-                      )}
-
-                      {rule.schedule.kind === 'fortnightly' && (
-                        <label className="template-date-field">
-                          <span>от</span>
-                          <input
-                            type="date"
-                            value={rule.schedule.anchorDay}
-                            aria-label="Опорная дата"
-                            onKeyDown={(event) => handleShortcut(event, rule)}
-                            onChange={(event) =>
-                              updateRule(rule.id, (current) => ({
-                                ...current,
-                                schedule: {
-                                  kind: 'fortnightly',
-                                  anchorDay: event.target.value,
-                                },
-                              }))
-                            }
-                          />
-                        </label>
-                      )}
-
-                      {rule.schedule.kind === 'annual' && (
-                        <div className="template-annual-date">
-                          <select
-                            value={rule.schedule.day}
-                            aria-label="День месяца"
-                            onKeyDown={(event) => handleShortcut(event, rule)}
-                            onChange={(event) =>
-                              updateRule(rule.id, (current) => ({
-                                ...current,
-                                schedule: {
-                                  ...(current.schedule.kind === 'annual'
-                                    ? current.schedule
-                                    : { kind: 'annual', month: 1 }),
-                                  day: Number(event.target.value),
-                                },
-                              }))
-                            }
-                          >
-                            {Array.from(
-                              { length: 31 },
-                              (_, index) => index + 1,
-                            ).map((day) => (
-                              <option value={day} key={day}>
-                                {day}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            value={rule.schedule.month}
-                            aria-label="Месяц"
-                            onKeyDown={(event) => handleShortcut(event, rule)}
-                            onChange={(event) =>
-                              updateRule(rule.id, (current) => ({
-                                ...current,
-                                schedule: {
-                                  ...(current.schedule.kind === 'annual'
-                                    ? current.schedule
-                                    : { kind: 'annual', day: 1 }),
-                                  month: Number(event.target.value),
-                                },
-                              }))
-                            }
-                          >
-                            {months.map((month, index) => (
-                              <option value={index + 1} key={month}>
-                                {month}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
+                      />
                       <button
                         type="button"
-                        className={`auto-complete-button ${rule.autoComplete ? 'active' : ''}`}
+                        className="template-row-tool template-auto-complete"
                         title={autoLabel}
                         aria-label={autoLabel}
                         aria-pressed={Boolean(rule.autoComplete)}
@@ -523,16 +312,6 @@ export function TemplatesView({
                       >
                         <CalendarCheck2 aria-hidden="true" />
                       </button>
-                    </div>
-
-                    <div className="template-rule-tools">
-                      <ProjectCategoryMenu
-                        projects={projects}
-                        projectId={rule.projectId}
-                        onChange={(projectId) =>
-                          changeProject(rule.id, projectId)
-                        }
-                      />
                       <button
                         type="button"
                         className="template-row-tool"
@@ -568,7 +347,7 @@ export function TemplatesView({
               </SortableTemplateRule>
             );
           })}
-        </div>
+        </SortableDropZone>
       </SortableList>
     );
   }
@@ -576,7 +355,7 @@ export function TemplatesView({
   return (
     <section
       className="templates-page"
-      onPointerDownCapture={(event) => {
+      onClickCapture={(event) => {
         if (
           !(event.target as HTMLElement).closest(
             '.template-rule, [data-template-group-toggle], [data-slot="dropdown-menu-content"]',
