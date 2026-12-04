@@ -1,4 +1,5 @@
 import type { AppData } from '../data';
+import type { RecentDeletion } from '../recent-deletions';
 import type {
   SyncConflict,
   SyncPutRequest,
@@ -36,6 +37,11 @@ type SyncMeta = {
 export type SyncEnvelope = {
   data: AppData;
   sync: SyncMeta;
+  local?: LocalData;
+};
+
+export type LocalData = {
+  deleted?: RecentDeletion[];
 };
 
 export type TaskLocation =

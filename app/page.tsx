@@ -7,12 +7,14 @@ import {
   History,
   NotebookPen,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ReviewsView } from '@/features/reviews/reviews-view';
+import { RecentlyDeletedView } from '@/features/recovery/recently-deleted-view';
 import { NotesView } from '@/features/notes/notes-view';
 import { BacklogView } from '@/features/tasks/backlog-view';
 import { focusTask, ScheduleView } from '@/features/tasks/schedule-view';
@@ -30,6 +32,13 @@ import {
 } from '@/lib/data';
 import { dateKey, shiftedDay } from '@/lib/date-time';
 import {
+  recentDeletions,
+  restoreDeletion,
+  type DeletedObject,
+  type RecentDeletion,
+} from '@/lib/recent-deletions';
+import type { LocalData } from '@/lib/sync/types';
+import {
   acceptTemplateSuggestion,
   skipTemplateSuggestion,
   appendMonthTemplateRule,
@@ -44,7 +53,6 @@ import {
   moveNote as moveNoteInData,
   prependNote,
   removeNote as removeNoteFromData,
-  restoreNote,
   updateNote as updateNoteInData,
 } from '@/lib/note-operations';
 import {
@@ -82,7 +90,6 @@ import {
   removeBacklogTask as removeBacklogTaskFromData,
   removeBacklogGroup as removeBacklogGroupFromData,
   removeScheduledTask,
-  restoreBacklogGroup,
   restoreScheduledTask,
   sendScheduledTaskToBacklog,
   takeBacklogTask as takeBacklogTaskFromData,
@@ -100,13 +107,14 @@ import {
 } from '@/hooks/use-synced-app-data';
 import { mobileLayoutMatches } from '@/hooks/use-mobile-layout';
 
-type View = 'today' | 'backlog' | 'notes' | 'templates' | 'reviews';
+type View = 'today' | 'backlog' | 'notes' | 'templates' | 'reviews' | 'deleted';
 const viewHashes = new Map<View, string>([
   ['today', '#schedule'],
   ['backlog', '#projects'],
   ['notes', '#notes'],
   ['templates', '#templates'],
   ['reviews', '#reviews'],
+  ['deleted', '#deleted'],
 ]);
 
 type UndoState = {
@@ -114,7 +122,22 @@ type UndoState = {
   restore: (current: AppData) => AppData;
   visible: boolean;
   noteContentId?: string;
+  deletedId?: string;
 } | null;
+
+function forgetDeletion(id: string) {
+  return (local: LocalData): LocalData => ({
+    ...local,
+    deleted: local.deleted?.filter((entry) => entry.id !== id),
+  });
+}
+
+function restoreRecent(data: AppData, entry: RecentDeletion) {
+  const now = new Date();
+  return recentDeletions([entry], now.getTime()).length
+    ? restoreDeletion(data, entry, dateKey(now))
+    : data;
+}
 
 function uid() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -169,6 +192,7 @@ export default function Home() {
   const {
     data,
     dataRef,
+    local,
     saveState,
     syncState,
     commit,
@@ -262,10 +286,45 @@ export default function Home() {
     setUndo({ message, restore, visible: true, noteContentId });
   }
 
+  function deleteWithRecovery(
+    message: string,
+    object: DeletedObject,
+    index: number,
+    change: (current: AppData) => AppData,
+  ) {
+    const entry: RecentDeletion = {
+      ...object,
+      index,
+      id: uid(),
+      deletedAt: Date.now(),
+    };
+    commit(change, (current) => ({
+      ...current,
+      deleted: [entry, ...(current.deleted ?? [])],
+    }));
+    setUndo({
+      message,
+      restore: (current) => restoreRecent(current, entry),
+      visible: true,
+      deletedId: entry.id,
+    });
+  }
+
+  function restoreRecentDeletion(entry: RecentDeletion) {
+    commit(
+      (current) => restoreRecent(current, entry),
+      forgetDeletion(entry.id),
+    );
+    if (undo?.deletedId === entry.id) setUndo(null);
+  }
+
   function restoreUndo() {
     if (!undo) return false;
     setUndo(null);
-    commit(undo.restore);
+    commit(
+      undo.restore,
+      undo.deletedId ? forgetDeletion(undo.deletedId) : undefined,
+    );
     return true;
   }
 
@@ -282,7 +341,12 @@ export default function Home() {
       event.preventDefault();
       const currentUndo = undo;
       setUndo(null);
-      commit(currentUndo.restore);
+      commit(
+        currentUndo.restore,
+        currentUndo.deletedId
+          ? forgetDeletion(currentUndo.deletedId)
+          : undefined,
+      );
     }
     window.addEventListener('keydown', handleUndo);
     return () => window.removeEventListener('keydown', handleUndo);
@@ -358,10 +422,11 @@ export default function Home() {
       commit((current) => removeScheduledTask(current, day, id));
       return;
     }
-    commitWithUndo(
+    deleteWithRecovery(
       'Дело убрано без истории',
+      { kind: 'scheduled', task, day },
+      index,
       (current) => removeScheduledTask(current, day, id),
-      (current) => restoreScheduledTask(current, day, task, index),
     );
   }
 
@@ -475,10 +540,11 @@ export default function Home() {
     const index = groups.findIndex((group) => group.id === id);
     const group = groups[index];
     if (!group) return;
-    commitWithUndo(
+    deleteWithRecovery(
       'Проект удалён',
+      { kind: 'project', project: group, day: todayKey },
+      index,
       (current) => removeBacklogGroupFromData(current, id, todayKey),
-      (current) => restoreBacklogGroup(current, group, index, todayKey),
     );
   }
 
@@ -535,19 +601,11 @@ export default function Home() {
       commit((current) => removeBacklogTaskFromData(current, groupId, id));
       return;
     }
-    commitWithUndo(
+    deleteWithRecovery(
       'Дело убрано',
+      { kind: 'project-task', task, projectId: groupId },
+      index,
       (current) => removeBacklogTaskFromData(current, groupId, id),
-      (current) => ({
-        ...current,
-        backlog: (current.backlog ?? []).map((candidate) => {
-          if (candidate.id !== groupId) return candidate;
-          if (candidate.tasks.some((item) => item.id === id)) return candidate;
-          const tasks = [...candidate.tasks];
-          tasks.splice(Math.min(index, tasks.length), 0, task);
-          return { ...candidate, tasks };
-        }),
-      }),
     );
   }
 
@@ -701,10 +759,11 @@ export default function Home() {
 
     if (note && isEmptyNote(note)) {
       if (session && !isEmptyNote(session.initial)) {
-        commitWithUndo(
+        deleteWithRecovery(
           'Заметка удалена',
+          { kind: 'note', note: session.initial },
+          index,
           (data) => removeNoteFromData(data, id),
-          (data) => restoreNote(data, session.initial, index),
         );
       } else {
         commit((data) => removeNoteFromData(data, id));
@@ -734,10 +793,11 @@ export default function Home() {
     if (!current || index < 0) return;
     const note = current.notes[index];
     noteEditSessionRef.current = null;
-    commitWithUndo(
+    deleteWithRecovery(
       'Заметка удалена',
+      { kind: 'note', note },
+      index,
       (data) => removeNoteFromData(data, id),
-      (data) => restoreNote(data, note, index),
     );
     setOpenNoteId(null);
   }
@@ -970,6 +1030,13 @@ export default function Home() {
           <span>Шаблоны</span>
         </button>
         <button
+          className={`utility-button ${view === 'deleted' ? 'active' : ''}`}
+          onClick={() => navigate('deleted')}
+        >
+          <Trash2 />
+          <span>Недавно удалённое</span>
+        </button>
+        <button
           className={`utility-button reviews-nav-button ${view === 'reviews' ? 'active' : ''} ${reviewDebtCount ? 'has-debt' : ''}`}
           onClick={() => navigate('reviews')}
         >
@@ -1002,6 +1069,13 @@ export default function Home() {
             aria-label="Шаблоны месяцев"
           >
             <CalendarDays />
+          </button>
+          <button
+            className={view === 'deleted' ? 'active' : ''}
+            onClick={() => navigate('deleted')}
+            aria-label="Недавно удалённое"
+          >
+            <Trash2 />
           </button>
           <button
             className={`${view === 'reviews' ? 'active' : ''} ${reviewDebtCount ? 'has-debt' : ''}`}
@@ -1088,6 +1162,12 @@ export default function Home() {
             updateRule={updateMonthTemplateRule}
             removeRule={removeMonthTemplateRule}
             moveRule={moveMonthTemplateRule}
+          />
+        )}
+        {view === 'deleted' && (
+          <RecentlyDeletedView
+            entries={recentDeletions(local?.deleted, now)}
+            restore={restoreRecentDeletion}
           />
         )}
         {view === 'reviews' && (

@@ -4,6 +4,7 @@ import type { AppData } from '@/lib/data';
 import { createEmptyAppData } from '@/lib/initial-data';
 import { migrateAppData } from '@/lib/migrations';
 import { rolloverPastTasks } from '@/lib/rollover';
+import { recentDeletions } from '@/lib/recent-deletions';
 import { startReviewTracking } from '@/lib/review-operations';
 import { loadEnvelope, saveEnvelope } from '@/lib/storage';
 import {
@@ -18,6 +19,7 @@ import {
   type RemoteReconciliation,
 } from '@/lib/sync/reconcile';
 import type {
+  LocalData,
   MergeConflict,
   RemoteSnapshot,
   SyncEnvelope,
@@ -48,6 +50,7 @@ function connectionFailure(error: unknown): SyncState {
 
 export function useSyncedAppData(today: string) {
   const [data, setData] = useState<AppData | null>(null);
+  const [local, setLocal] = useState<LocalData>();
   const [saveState, setSaveState] = useState<LocalSaveState>('loading');
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -61,10 +64,20 @@ export function useSyncedAppData(today: string) {
   const syncTimerRef = useRef<number | null>(null);
 
   const persist = useCallback(async (envelope: SyncEnvelope) => {
+    const deleted = envelope.local?.deleted;
+    if (deleted?.length) {
+      const recent = recentDeletions(deleted, Date.now());
+      if (recent.length !== deleted.length)
+        envelope = {
+          ...envelope,
+          local: { ...envelope.local, deleted: recent },
+        };
+    }
     envelopeRef.current = envelope;
     dataRef.current = envelope.data;
     if (mountedRef.current) {
       setData(envelope.data);
+      setLocal(envelope.local);
       setSaveState('saving');
     }
     try {
@@ -127,7 +140,10 @@ export function useSyncedAppData(today: string) {
         return;
       }
       if (decision.kind === 'persist') {
-        await persist(decision.envelope);
+        await persist({
+          ...decision.envelope,
+          local: envelopeRef.current?.local,
+        });
         if (decision.needsSync) syncRequestedRef.current = true;
         else if (mountedRef.current) setSyncState('synced');
         return;
@@ -171,6 +187,7 @@ export function useSyncedAppData(today: string) {
 
       const dirty = !sameAppData(current.data, request.data);
       await persist({
+        ...current,
         data: current.data,
         sync: {
           schemaVersion: 1,
@@ -260,6 +277,7 @@ export function useSyncedAppData(today: string) {
         );
         const envelope: SyncEnvelope = stored
           ? {
+              ...stored,
               data: initialData,
               sync: {
                 ...stored.sync,
@@ -297,6 +315,7 @@ export function useSyncedAppData(today: string) {
     const nextData = normalize(current.data, today);
     if (nextData === current.data) return;
     void persist({
+      ...current,
       data: nextData,
       sync: { ...current.sync, dirty: true },
     }).then(synchronize);
@@ -313,17 +332,27 @@ export function useSyncedAppData(today: string) {
   }, [synchronize]);
 
   const commit = useCallback(
-    (change: (current: AppData) => AppData) => {
+    (
+      change: (current: AppData) => AppData,
+      updateLocal?: (local: LocalData) => LocalData,
+    ) => {
       const current = envelopeRef.current;
       if (!current) return;
       const nextData = change(current.data);
-      if (nextData === current.data) return;
+      const nextLocal = updateLocal
+        ? updateLocal(current.local ?? {})
+        : current.local;
+      const dirty = nextData !== current.data;
+      if (!dirty && nextLocal === current.local) return;
       const next: SyncEnvelope = {
         data: nextData,
-        sync: { ...current.sync, dirty: true },
+        sync: dirty ? { ...current.sync, dirty: true } : current.sync,
+        local: nextLocal,
       };
       void persist(next)
-        .then(scheduleSynchronize)
+        .then(() => {
+          if (dirty) scheduleSynchronize();
+        })
         .catch(() => undefined);
     },
     [persist, scheduleSynchronize],
@@ -346,6 +375,7 @@ export function useSyncedAppData(today: string) {
           ? normalize(remoteData, todayRef.current)
           : current.data;
       const next: SyncEnvelope = {
+        ...current,
         data: nextData,
         sync: {
           schemaVersion: 1,
@@ -367,6 +397,7 @@ export function useSyncedAppData(today: string) {
   return {
     data,
     dataRef,
+    local,
     saveState,
     syncState,
     commit,

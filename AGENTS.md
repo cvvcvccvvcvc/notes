@@ -33,6 +33,7 @@ Vocabulary. Не коммитьте секреты, ключи, cookie и реа
 | Заметки и изображения | [docs/product.md](docs/product.md) | `features/notes`, `lib/note-operations.ts`, `lib/note-attachments.ts`, `lib/note-editor.tsx` |
 | Цели, итоги и история | [docs/product.md](docs/product.md) | `features/reviews`, `lib/review-operations.ts` |
 | Локальные данные, rollover, совместимость | [docs/architecture.md](docs/architecture.md) | `src/shared/data-schema.ts`, `lib/storage.ts`, `lib/initial-data.ts`, `lib/migrations.ts`, `lib/rollover.ts` |
+| Недавно удалённое | [docs/architecture.md](docs/architecture.md) | `lib/recent-deletions.ts`, `features/recovery` |
 | Общие редакторы, drag-and-drop и горячие клавиши | [docs/architecture.md](docs/architecture.md) | `lib/sorting.tsx`, `lib/task-text.tsx`, `lib/note-editor.tsx`, `components/markdown-editor.tsx`, затем владеющий `features/*` |
 | Offline shell | [docs/architecture.md](docs/architecture.md) | `public/service-worker.js` |
 | Sync и auth | [docs/architecture.md](docs/architecture.md) | `hooks/use-synced-app-data.ts`, `lib/sync/reconcile.ts`, `lib/sync/merge.ts`, `src/server`, `src/shared/sync-schema.ts` |
