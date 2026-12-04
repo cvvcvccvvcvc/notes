@@ -974,6 +974,11 @@ h1 {
 .future-task:has(.planned-time-badge.unset-time) .future-task-body {
   grid-column: 1;
 }
+.task-row[data-important],
+.future-task[data-important] {
+  outline: 2px solid #46594d;
+  outline-offset: -3px;
+}
 .task-row.selected,
 .future-task.selected,
 .backlog-task.selected {

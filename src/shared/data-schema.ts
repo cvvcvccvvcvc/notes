@@ -105,6 +105,7 @@ const taskSchema = z.looseObject({
   backlogGroupId: idSchema.optional(),
   plannedStart: plannedTimeSchema.optional(),
   autoComplete: z.boolean().optional(),
+  important: z.boolean().optional(),
   source: z
     .looseObject({
       noteId: idSchema,

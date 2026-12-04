@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { AppData } from './data';
 import { rolloverPastTasks } from './rollover';
 
-void test('rollover preserves a task and closes its running interval at midnight', () => {
+void test('rollover preserves an important task and closes its running interval at midnight', () => {
   const data: AppData = {
     version: 2,
     schedule: {
@@ -12,6 +12,7 @@ void test('rollover preserves a task and closes its running interval at midnight
         {
           id: 'task-1',
           text: 'Продолжить работу',
+          important: true,
           intervals: [{ start: new Date('2026-09-04T23:30:00').getTime() }],
         },
       ],
@@ -25,6 +26,7 @@ void test('rollover preserves a task and closes its running interval at midnight
 
   assert.deepEqual(result.schedule['2026-09-04'], []);
   assert.equal(result.schedule['2026-09-05'][0].id, 'task-1');
+  assert.equal(result.schedule['2026-09-05'][0].important, true);
   assert.equal(
     result.schedule['2026-09-05'][0].intervals[0].end,
     new Date('2026-09-05T00:00:00').getTime(),

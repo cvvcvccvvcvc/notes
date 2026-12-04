@@ -30,6 +30,7 @@ type TaskRecord = Entity & {
   source: Task['source'];
   plannedStart: Task['plannedStart'];
   autoComplete: Task['autoComplete'];
+  important?: Task['important'];
   templateRuleId: Task['templateRuleId'];
   location: TaskLocation;
 };
@@ -70,6 +71,7 @@ const TASK_FIELDS = [
   'location',
   'plannedStart',
   'autoComplete',
+  'important',
   'templateRuleId',
 ] as const;
 const GROUP_FIELDS = ['title', 'content', 'color', 'pastelHue'] as const;

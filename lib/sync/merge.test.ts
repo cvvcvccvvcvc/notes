@@ -220,6 +220,44 @@ void test('merges a task move with a text edit without changing its id', () => {
   assert.equal(result.schedule['2026-09-06'][0].backlogGroupId, 'general');
 });
 
+void test('merges adding and removing task importance with independent edits', () => {
+  const day = '2026-09-05';
+  const base = data();
+  const original = base.schedule[day][0];
+  const local = data({
+    schedule: { [day]: [{ ...original, important: true }] },
+  });
+  const remote = data({
+    schedule: { '2026-09-06': [{ ...original, text: 'Edited remotely' }] },
+  });
+  const added = merged(mergeAppData({ base, local, remote }));
+  const moved = added.schedule['2026-09-06'][0];
+  assert.equal(moved.important, true);
+  assert.equal(moved.text, 'Edited remotely');
+
+  const cleared = merged(
+    mergeAppData({
+      base: added,
+      local: {
+        ...added,
+        schedule: {
+          ...added.schedule,
+          '2026-09-06': [{ ...moved, important: undefined }],
+        },
+      },
+      remote: {
+        ...added,
+        schedule: {
+          ...added.schedule,
+          '2026-09-06': [{ ...moved, color: 'blue' }],
+        },
+      },
+    }),
+  );
+  assert.equal(cleared.schedule['2026-09-06'][0].important, undefined);
+  assert.equal(cleared.schedule['2026-09-06'][0].color, 'blue');
+});
+
 void test('merges a schedule-to-backlog move with an independent color edit', () => {
   const base = data();
   const local = data({

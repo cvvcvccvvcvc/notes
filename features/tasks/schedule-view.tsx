@@ -187,6 +187,7 @@ type TaskInteractions = {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onToggleTimer?: () => void;
+  onToggleImportance: () => void;
   onSetTime: () => void;
   timeEditing: boolean;
   onCloseTime: () => void;
@@ -208,6 +209,20 @@ function AutoCompleteItem({
     <DropdownMenuItem disabled={!hasTaskTitle(task.text)} onClick={onToggle}>
       <CalendarCheck2 aria-hidden="true" />
       {task.autoComplete ? 'Выключить автозавершение' : 'Завершать в конце дня'}
+    </DropdownMenuItem>
+  );
+}
+
+function ImportanceItem({
+  task,
+  onToggle,
+}: {
+  task: Task;
+  onToggle: () => void;
+}) {
+  return (
+    <DropdownMenuItem disabled={!hasTaskTitle(task.text)} onClick={onToggle}>
+      {task.important ? 'Снять выделение' : 'Выделить дело'}
     </DropdownMenuItem>
   );
 }
@@ -479,6 +494,11 @@ export function ScheduleView(props: ScheduleProps) {
       canMoveDown: true,
       onToggleTimer:
         day === todayKey ? () => props.runTimer(day, id) : undefined,
+      onToggleImportance: () =>
+        props.updateTask(day, id, (current) => ({
+          ...current,
+          important: current.important ? undefined : true,
+        })),
       onSetTime: () => setTimeEditingId(id),
       timeEditing: timeEditingId === id,
       onCloseTime: () => setTimeEditingId(null),
@@ -659,6 +679,7 @@ function FutureTaskRow({
   onMove,
   canMoveUp,
   canMoveDown,
+  onToggleImportance,
   onSetTime,
   timeEditing,
   onCloseTime,
@@ -694,6 +715,7 @@ function FutureTaskRow({
       ref={setNodeRef}
       id={`task-${task.id}`}
       data-task-card
+      data-important={task.important || undefined}
       {...cardDragListeners(listeners, editing)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
@@ -749,6 +771,7 @@ function FutureTaskRow({
           />
         ) : (
           <button data-task-focus className="future-task-text" onClick={onEdit}>
+            {task.important && <span className="sr-only">Важное дело. </span>}
             <TaskTextPreview text={task.text} revealDescription={selected} />
           </button>
         )}
@@ -801,6 +824,7 @@ function FutureTaskRow({
               ? `Начало: ${task.plannedStart}`
               : 'Назначить время'}
           </DropdownMenuItem>
+          <ImportanceItem task={task} onToggle={onToggleImportance} />
           <AutoCompleteItem
             task={task}
             onToggle={() =>
@@ -841,6 +865,7 @@ function TaskRow({
   canMoveUp,
   canMoveDown,
   onToggleTimer,
+  onToggleImportance,
   onSetTime,
   timeEditing,
   onCloseTime,
@@ -882,6 +907,7 @@ function TaskRow({
       ref={setNodeRef}
       id={`task-${task.id}`}
       data-task-card
+      data-important={task.important || undefined}
       {...cardDragListeners(listeners, editing)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
@@ -941,6 +967,7 @@ function TaskRow({
             className="task-text task-text-display"
             onClick={onEdit}
           >
+            {task.important && <span className="sr-only">Важное дело. </span>}
             <TaskTextPreview text={task.text} revealDescription={selected} />
           </button>
         )}
@@ -1008,6 +1035,7 @@ function TaskRow({
                 ? `Начало: ${task.plannedStart}`
                 : 'Назначить время'}
             </DropdownMenuItem>
+            <ImportanceItem task={task} onToggle={onToggleImportance} />
             <AutoCompleteItem
               task={task}
               onToggle={() =>
