@@ -9,6 +9,7 @@ import {
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { ProjectCategoryMenu } from '@/features/tasks/project-category-menu';
@@ -46,14 +47,18 @@ type TemplatesViewProps = {
   moveRule: (sourceId: string, targetId: string) => void;
 };
 
-function focusRule(id: string, editor = false) {
+function focusRule(id: string) {
   requestAnimationFrame(() =>
     document
-      .getElementById(
-        editor ? `template-rule-editor-${id}` : `template-rule-${id}`,
-      )
+      .getElementById(`template-rule-${id}`)
       ?.focus({ preventScroll: true }),
   );
+}
+
+function focusRuleEditor(id: string) {
+  document
+    .getElementById(`template-rule-editor-${id}`)
+    ?.focus({ preventScroll: true });
 }
 
 export function TemplatesView({
@@ -84,7 +89,7 @@ export function TemplatesView({
     if (added) {
       setSelectedId(added.id);
       setEditingId(added.id);
-      focusRule(added.id, true);
+      requestAnimationFrame(() => focusRuleEditor(added.id));
     } else if (selectedId && !rules.some((rule) => rule.id === selectedId)) {
       setSelectedId(null);
       setEditingId(null);
@@ -128,9 +133,12 @@ export function TemplatesView({
   }
 
   function editRule(id: string) {
-    setSelectedId(id);
-    setEditingId(id);
-    focusRule(id, true);
+    // Keep focus within the activation so mobile browsers can open the keyboard.
+    flushSync(() => {
+      setSelectedId((current) => (current === id ? current : null));
+      setEditingId(id);
+    });
+    focusRuleEditor(id);
   }
 
   function stopEditing(id: string) {
@@ -226,8 +234,8 @@ export function TemplatesView({
                 editing={editing}
                 tint={categoryTint(rule, projects)}
               >
-                {editing ? (
-                  <div className="template-rule-main">
+                <div className="template-rule-main">
+                  {editing ? (
                     <input
                       id={`template-rule-editor-${rule.id}`}
                       className="template-rule-text-editor"
@@ -243,32 +251,25 @@ export function TemplatesView({
                         }))
                       }
                     />
-                    <span className="template-rule-summary">
-                      {rule.autoComplete && (
-                        <CalendarCheck2 aria-hidden="true" />
-                      )}
-                      {templateScheduleLabel(rule.schedule)}
-                    </span>
-                    <ChevronDown
-                      className="template-rule-chevron"
-                      aria-hidden="true"
-                    />
-                  </div>
-                ) : (
+                  ) : (
+                    <button
+                      id={`template-rule-${rule.id}`}
+                      className="template-rule-text"
+                      type="button"
+                      data-task-focus
+                      onClick={() => editRule(rule.id)}
+                      onKeyDown={(event) => handleShortcut(event, rule)}
+                    >
+                      {rule.text || 'Без названия'}
+                    </button>
+                  )}
                   <button
-                    id={`template-rule-${rule.id}`}
-                    className="template-rule-main"
+                    className="template-rule-disclosure"
                     type="button"
-                    aria-label={`${rule.text || 'Без названия'}. ${templateScheduleLabel(rule.schedule)}${rule.autoComplete ? '. Автозавершение включено' : ''}`}
-                    data-task-focus
+                    aria-label={`Настройки шаблона «${rule.text || 'Без названия'}». ${templateScheduleLabel(rule.schedule)}${rule.autoComplete ? '. Автозавершение включено' : ''}`}
                     aria-expanded={selected}
                     onClick={() => toggleRule(rule.id)}
-                    onDoubleClick={() => editRule(rule.id)}
-                    onKeyDown={(event) => handleShortcut(event, rule)}
                   >
-                    <span className="template-rule-text">
-                      {rule.text || 'Без названия'}
-                    </span>
                     <span className="template-rule-summary">
                       {rule.autoComplete && (
                         <CalendarCheck2 aria-hidden="true" />
@@ -280,7 +281,7 @@ export function TemplatesView({
                       aria-hidden="true"
                     />
                   </button>
-                )}
+                </div>
 
                 {selected && (
                   <div className="template-rule-controls">

@@ -1518,26 +1518,26 @@ h1 {
   box-shadow: 0 8px 24px rgb(20 40 30 / 16%);
 }
 .template-rule-main {
-  width: 100%;
   min-height: 38px;
-  padding: 4px 15px 4px 11px;
+  padding: 2px 6px 2px 4px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
+}
+.template-rule-text,
+.template-rule-disclosure {
+  min-height: 34px;
   border: 0;
-  outline: 0;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
-  cursor: default;
 }
-.template-rule-main:focus-visible {
+.template-rule-text:focus-visible,
+.template-rule-disclosure:focus-visible {
   outline: 2px solid #73a697;
   outline-offset: -2px;
-  border-radius: inherit;
 }
 .template-rule-text,
 .template-rule-text-editor {
@@ -1548,9 +1548,19 @@ h1 {
   line-height: 1.4;
 }
 .template-rule-text {
+  padding: 0 7px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: left;
+  cursor: text;
+}
+.template-rule-disclosure {
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
 }
 .template-rule-text-editor {
   width: 100%;
