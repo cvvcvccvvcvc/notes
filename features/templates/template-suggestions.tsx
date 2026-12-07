@@ -27,7 +27,7 @@ export function TemplateSuggestions({
           key={id}
         >
           <div className="task-text task-text-display" title={rule.text}>
-            <TaskTextPreview text={rule.text} revealDescription={false} />
+            <TaskTextPreview text={rule.text} />
           </div>
           <button
             type="button"

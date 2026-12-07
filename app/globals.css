@@ -436,19 +436,16 @@ h1 {
   min-width: 0;
 }
 .task-title {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.task-text-preview.expanded .task-title {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.backlog-group .task-title {
-  white-space: nowrap;
-  overflow-wrap: normal;
+.task-text-preview.expanded .task-title {
+  display: block;
 }
 .backlog-group .task-unified-editor {
   max-height: 100px;

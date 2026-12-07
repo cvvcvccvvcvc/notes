@@ -81,10 +81,10 @@ function revealEditorStart(editor: HTMLTextAreaElement) {
 
 export function TaskTextPreview({
   text,
-  revealDescription,
+  revealDescription = false,
 }: {
   text: string;
-  revealDescription: boolean;
+  revealDescription?: boolean;
 }) {
   return (
     <div className={`task-text-preview ${revealDescription ? 'expanded' : ''}`}>

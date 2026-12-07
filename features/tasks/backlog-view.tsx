@@ -968,7 +968,7 @@ function BacklogTaskRow({
         />
       ) : (
         <button data-task-focus className="backlog-task-text" onClick={onEdit}>
-          <TaskTextPreview text={task.text} revealDescription={selected} />
+          <TaskTextPreview text={task.text} />
         </button>
       )}
       <div className="task-actions backlog-task-actions">

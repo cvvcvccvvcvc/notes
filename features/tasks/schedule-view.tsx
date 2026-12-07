@@ -772,7 +772,7 @@ function FutureTaskRow({
         ) : (
           <button data-task-focus className="future-task-text" onClick={onEdit}>
             {task.important && <span className="sr-only">Важное дело. </span>}
-            <TaskTextPreview text={task.text} revealDescription={selected} />
+            <TaskTextPreview text={task.text} />
           </button>
         )}
       </div>
@@ -972,7 +972,7 @@ function TaskRow({
             onClick={onEdit}
           >
             {task.important && <span className="sr-only">Важное дело. </span>}
-            <TaskTextPreview text={task.text} revealDescription={selected} />
+            <TaskTextPreview text={task.text} />
           </button>
         )}
       </div>
