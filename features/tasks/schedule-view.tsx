@@ -818,6 +818,10 @@ function FutureTaskRow({
             Переместить вниз
             <DropdownMenuShortcut>⌘↓</DropdownMenuShortcut>
           </DropdownMenuItem>
+          <DropdownMenuItem disabled={!hasName} onClick={onActivate}>
+            <ArrowUpToLine /> Перенести в Сегодня
+            <DropdownMenuShortcut>⌘↵</DropdownMenuShortcut>
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={onSetTime}>
             <Clock3 />
             {task.plannedStart

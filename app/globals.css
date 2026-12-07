@@ -3205,13 +3205,6 @@ h1 {
   .note-code-editor .cm-editor {
     font-size: 16px;
   }
-  .future-take span {
-    display: none;
-  }
-  .future-take {
-    min-width: 36px;
-    padding: 0;
-  }
   .note-dialog-action {
     padding: 10px;
   }
@@ -3277,6 +3270,17 @@ h1 {
   .future-task:focus-within .future-take,
   .future-task.selected .future-take {
     opacity: 1;
+  }
+}
+@media (hover: none), (max-width: 760px) {
+  .future-task {
+    grid-template-columns: 54px minmax(0, 1fr) 32px 32px;
+  }
+  .future-task:has(.planned-time-badge.unset-time) {
+    grid-template-columns: minmax(0, 1fr) 32px 32px;
+  }
+  .future-take {
+    display: none;
   }
 }
 @media (max-width: 640px) {
