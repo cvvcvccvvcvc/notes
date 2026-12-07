@@ -433,6 +433,7 @@ h1 {
   box-shadow: none;
 }
 .task-text-preview {
+  display: block;
   min-width: 0;
 }
 .task-title {

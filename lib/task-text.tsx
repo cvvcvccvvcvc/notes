@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { mobileLayoutMatches } from '@/hooks/use-mobile-layout';
 
 export function splitTaskText(text: string) {
@@ -87,9 +88,35 @@ export function TaskTextPreview({
   revealDescription?: boolean;
 }) {
   return (
-    <div className={`task-text-preview ${revealDescription ? 'expanded' : ''}`}>
+    <span
+      className={`task-text-preview ${revealDescription ? 'expanded' : ''}`}
+    >
       <span className="task-title">{text || 'Без названия'}</span>
-    </div>
+    </span>
+  );
+}
+
+export function TaskTextButton({
+  text,
+  className,
+  important,
+  edit,
+}: {
+  text: string;
+  className: string;
+  important?: boolean;
+  edit: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-task-focus
+      className={className}
+      onClick={() => flushSync(edit)}
+    >
+      {important && <span className="sr-only">Важное дело. </span>}
+      <TaskTextPreview text={text} />
+    </button>
   );
 }
 

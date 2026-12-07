@@ -1,4 +1,4 @@
-import { cardDragListeners, isCardSurface, useTaskSwipe } from '@/lib/sorting';
+import { taskCardInteractions, useTaskSwipe } from '@/lib/sorting';
 import { ArrowUpToLine, Check, MoreHorizontal, Plus, X } from 'lucide-react';
 import {
   lazy,
@@ -34,7 +34,7 @@ import {
   hasTaskTitle,
   splitTaskText,
   TaskTextEditor,
-  TaskTextPreview,
+  TaskTextButton,
 } from '@/lib/task-text';
 
 const PROJECT_DND_PREFIX = 'backlog-project:';
@@ -932,7 +932,7 @@ function BacklogTaskRow({
       ref={setNodeRef}
       id={`backlog-task-${task.id}`}
       data-task-card
-      {...cardDragListeners(listeners, editing)}
+      {...taskCardInteractions(listeners, editing, onSelect)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
       style={{
@@ -941,16 +941,6 @@ function BacklogTaskRow({
         backgroundColor: categoryTint(task, projects, project),
       }}
       className={`backlog-task ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`}
-      onFocusCapture={onSelect}
-      onPointerDownCapture={(event) => {
-        onSelect();
-        if (isCardSurface(event.target)) {
-          const card = event.currentTarget;
-          requestAnimationFrame(() =>
-            card.querySelector<HTMLElement>('[data-task-focus]')?.focus(),
-          );
-        }
-      }}
     >
       {editing ? (
         <TaskTextEditor
@@ -967,9 +957,11 @@ function BacklogTaskRow({
           }
         />
       ) : (
-        <button data-task-focus className="backlog-task-text" onClick={onEdit}>
-          <TaskTextPreview text={task.text} />
-        </button>
+        <TaskTextButton
+          className="backlog-task-text"
+          text={task.text}
+          edit={onEdit}
+        />
       )}
       <div className="task-actions backlog-task-actions">
         <TaskQuickActions

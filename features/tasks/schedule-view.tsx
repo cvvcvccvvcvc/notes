@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { InlineTime } from './inline-time';
-import { cardDragListeners, isCardSurface, useTaskSwipe } from '@/lib/sorting';
+import { taskCardInteractions, useTaskSwipe } from '@/lib/sorting';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
@@ -52,7 +52,7 @@ import {
   hasTaskTitle,
   leadingTaskTime,
   TaskTextEditor,
-  TaskTextPreview,
+  TaskTextButton,
 } from '@/lib/task-text';
 import { taskState } from '@/lib/task-operations';
 import { RulesPanel } from '@/features/rules/rules-panel';
@@ -716,7 +716,7 @@ function FutureTaskRow({
       id={`task-${task.id}`}
       data-task-card
       data-important={task.important || undefined}
-      {...cardDragListeners(listeners, editing)}
+      {...taskCardInteractions(listeners, editing, onSelect)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
       style={{
@@ -725,16 +725,6 @@ function FutureTaskRow({
         backgroundColor: categoryTint(task, data.backlog ?? []),
       }}
       className={`future-task ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${isDragging ? 'dragging' : ''}`}
-      onFocusCapture={onSelect}
-      onPointerDownCapture={(event) => {
-        onSelect();
-        if (isCardSurface(event.target)) {
-          const card = event.currentTarget;
-          requestAnimationFrame(() =>
-            card.querySelector<HTMLElement>('[data-task-focus]')?.focus(),
-          );
-        }
-      }}
     >
       <InlineTime
         className={`planned-time-badge ${!task.plannedStart && !timeEditing ? 'unset-time' : ''}`}
@@ -770,10 +760,12 @@ function FutureTaskRow({
             }
           />
         ) : (
-          <button data-task-focus className="future-task-text" onClick={onEdit}>
-            {task.important && <span className="sr-only">Важное дело. </span>}
-            <TaskTextPreview text={task.text} />
-          </button>
+          <TaskTextButton
+            className="future-task-text"
+            text={task.text}
+            important={task.important}
+            edit={onEdit}
+          />
         )}
       </div>
       <Button
@@ -912,7 +904,7 @@ function TaskRow({
       id={`task-${task.id}`}
       data-task-card
       data-important={task.important || undefined}
-      {...cardDragListeners(listeners, editing)}
+      {...taskCardInteractions(listeners, editing, onSelect)}
       {...swipe}
       onKeyDownCapture={handleShortcut}
       style={{
@@ -921,16 +913,6 @@ function TaskRow({
         backgroundColor: categoryTint(task, data.backlog ?? []),
       }}
       className={`task-row ${selected ? 'selected' : ''} ${editing ? 'editing' : ''} ${state === 'running' ? 'running' : ''} ${isDragging ? 'dragging' : ''}`}
-      onFocusCapture={onSelect}
-      onPointerDownCapture={(event) => {
-        onSelect();
-        if (isCardSurface(event.target)) {
-          const card = event.currentTarget;
-          requestAnimationFrame(() =>
-            card.querySelector<HTMLElement>('[data-task-focus]')?.focus(),
-          );
-        }
-      }}
     >
       <InlineTime
         className={`timeline-time ${!task.plannedStart && !timeEditing ? 'unset-time' : ''}`}
@@ -966,14 +948,12 @@ function TaskRow({
             }
           />
         ) : (
-          <button
-            data-task-focus
+          <TaskTextButton
             className="task-text task-text-display"
-            onClick={onEdit}
-          >
-            {task.important && <span className="sr-only">Важное дело. </span>}
-            <TaskTextPreview text={task.text} />
-          </button>
+            text={task.text}
+            important={task.important}
+            edit={onEdit}
+          />
         )}
       </div>
       <div className="task-actions">

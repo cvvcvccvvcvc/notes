@@ -172,6 +172,37 @@ export function cardDragListeners(
   };
 }
 
+function isTaskTextButton(target: EventTarget | null) {
+  return target instanceof Element && target.closest('[data-task-focus]');
+}
+
+export function taskCardInteractions(
+  listeners: ReturnType<typeof useSortable>['listeners'],
+  editing: boolean,
+  select: () => void,
+) {
+  const drag = cardDragListeners(listeners, editing);
+  return {
+    ...drag,
+    onFocusCapture: select,
+    onMouseDown: (event: React.MouseEvent<HTMLElement>) => {
+      drag.onMouseDown(event);
+      // Start tracking a drag before preventing a focus change on the text button.
+      if (isTaskTextButton(event.target)) event.preventDefault();
+    },
+    onPointerDownCapture: (event: React.PointerEvent<HTMLElement>) => {
+      if (isTaskTextButton(event.target)) return;
+      select();
+      if (isCardSurface(event.target)) {
+        const card = event.currentTarget;
+        requestAnimationFrame(() =>
+          card.querySelector<HTMLElement>('[data-task-focus]')?.focus(),
+        );
+      }
+    },
+  };
+}
+
 const cardCollision: CollisionDetection = (args) => {
   const activeKind = args.active.data.current?.kind;
   const droppableContainers = activeKind
