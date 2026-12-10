@@ -152,8 +152,7 @@ body {
 }
 .brand-full,
 .sidebar .nav-button span,
-.sidebar .utility-button span,
-.sidebar .storage-status > span:last-child {
+.sidebar .utility-button span {
   display: none;
 }
 .brand-compact {
@@ -168,11 +167,9 @@ body {
 .sidebar:hover .brand-full,
 .sidebar:hover .nav-button span,
 .sidebar:hover .utility-button span,
-.sidebar:hover .storage-status > span:last-child,
 .sidebar:focus-within .brand-full,
 .sidebar:focus-within .nav-button span,
-.sidebar:focus-within .utility-button span,
-.sidebar:focus-within .storage-status > span:last-child {
+.sidebar:focus-within .utility-button span {
   display: inline;
 }
 .sidebar:hover .brand-compact,
@@ -248,37 +245,54 @@ body {
   width: 17px;
 }
 .storage-status {
-  width: 100%;
-  padding: 7px 0;
+  min-width: 32px;
+  min-height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+.storage-status button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
+  border-radius: 9px;
   background: transparent;
-  display: flex;
-  justify-content: center;
-  gap: 9px;
-  align-items: center;
-  color: #7b827e;
-  font-size: 12px;
-  text-align: left;
+  color: var(--destructive);
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
-.sidebar:hover .storage-status,
-.sidebar:focus-within .storage-status {
-  justify-content: flex-start;
-  padding-inline: 14px;
+.storage-status button:hover {
+  background: var(--muted);
 }
-.status-dot {
-  width: 7px;
-  height: 7px;
+.storage-status svg {
+  width: 18px;
+  height: 18px;
+}
+.sync-dots {
+  display: flex;
+  gap: 3px;
+  animation: sync-dots 1.2s steps(3, start) infinite;
+}
+.sync-dots i {
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: #43a47b;
+  background: currentColor;
 }
-.status-dot.error,
-.mobile-save.error {
-  background: #bd4a4a;
-  color: #fff;
+@keyframes sync-dots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
-.status-dot.offline {
-  background: #9b9f97;
+@media (prefers-reduced-motion: reduce) {
+  .sync-dots {
+    animation: none;
+  }
 }
 .sync-dialog {
   padding: 24px;
@@ -2747,20 +2761,12 @@ h1 {
     padding: 0;
     font-size: 20px;
   }
-  .mobile-save {
-    padding: 5px 8px;
-    border: 0;
-    border-radius: 999px;
-    color: #657069;
-    background: #e9ebe6;
-    font-size: 11px;
-  }
   .mobile-tools {
     display: flex;
     align-items: center;
     gap: 7px;
   }
-  .mobile-tools > button:not(.mobile-save) {
+  .mobile-tools > button {
     width: 36px;
     height: 36px;
     border: 0;

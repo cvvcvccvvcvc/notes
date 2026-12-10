@@ -2,6 +2,7 @@
 
 import {
   CalendarDays,
+  CircleAlert,
   FileText,
   FolderKanban,
   History,
@@ -169,16 +170,50 @@ function isTextEditor(target: EventTarget | null) {
   );
 }
 
-function persistenceLabel(saveState: LocalSaveState, syncState: SyncState) {
-  if (saveState === 'loading') return 'Открываю…';
-  if (saveState === 'saving') return 'Сохраняю…';
-  if (saveState === 'error') return 'Ошибка сохранения';
-  if (syncState === 'syncing') return 'Синхронизирую…';
-  if (syncState === 'synced') return 'Синхронизировано';
-  if (syncState === 'offline') return 'Без сети · сохранено';
-  if (syncState === 'auth') return 'Нужен вход';
-  if (syncState === 'conflict') return 'Нужно выбрать версию';
-  return 'Сохранено локально';
+const syncProblemLabels: Partial<Record<SyncState, string>> = {
+  offline: 'Без сети · Повторить',
+  auth: 'Нужен вход',
+  conflict: 'Нужно выбрать версию',
+  error: 'Ошибка синхронизации · Повторить',
+};
+
+function StorageIndicator({
+  saveState,
+  syncState,
+  onProblem,
+}: {
+  saveState: LocalSaveState;
+  syncState: SyncState;
+  onProblem: () => void;
+}) {
+  const problem =
+    saveState === 'error'
+      ? 'Ошибка сохранения · Повторить'
+      : syncProblemLabels[syncState];
+
+  return (
+    <div className="storage-status">
+      {problem ? (
+        <button
+          type="button"
+          title={problem}
+          aria-label={problem}
+          onClick={onProblem}
+        >
+          <CircleAlert aria-hidden="true" />
+        </button>
+      ) : syncState === 'syncing' ? (
+        <output>
+          <span className="sr-only">Синхронизация</span>
+          <span className="sync-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        </output>
+      ) : null}
+    </div>
+  );
 }
 
 export default function Home() {
@@ -1022,14 +1057,19 @@ export default function Home() {
       </NavButton>
     </>
   );
-  const storageLabel = persistenceLabel(saveState, syncState);
-  const storageProblem =
-    saveState === 'error' || syncState === 'auth' || syncState === 'conflict';
-  const openStorageStatus = () => {
-    if (syncState === 'auth') window.location.assign('/login');
+  const handleStorageProblem = () => {
+    if (saveState === 'error') void synchronize();
+    else if (syncState === 'auth') window.location.assign('/login');
     else if (syncState === 'conflict') setSyncPanelOpen(true);
     else void synchronize();
   };
+  const storageIndicator = (
+    <StorageIndicator
+      saveState={saveState}
+      syncState={syncState}
+      onProblem={handleStorageProblem}
+    />
+  );
 
   return (
     <div className="app-shell">
@@ -1062,12 +1102,7 @@ export default function Home() {
           <span>Итоги</span>
           {reviewDebtCount > 0 && <strong>{reviewDebtCount}</strong>}
         </button>
-        <button className="storage-status" onClick={openStorageStatus}>
-          <span
-            className={`status-dot ${storageProblem ? 'error' : ''} ${syncState === 'offline' ? 'offline' : ''}`}
-          />
-          <span>{storageLabel}</span>
-        </button>
+        {storageIndicator}
       </aside>
 
       <header className="mobile-header">
@@ -1075,12 +1110,7 @@ export default function Home() {
           <span className="brand-full">notes</span>
         </button>
         <div className="mobile-tools">
-          <button
-            className={`mobile-save ${storageProblem ? 'error' : ''}`}
-            onClick={openStorageStatus}
-          >
-            {storageLabel}
-          </button>
+          {storageIndicator}
           <button
             className={view === 'templates' ? 'active' : ''}
             onClick={() => navigate('templates')}
