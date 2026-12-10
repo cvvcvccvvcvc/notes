@@ -2813,6 +2813,11 @@ h1 {
   .mobile-header .theme-toggle {
     width: 40px;
     margin: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-header .theme-toggle:hover {
+    background: transparent;
+    color: var(--text-muted, #737b76);
   }
   .mobile-header .theme-toggle span {
     display: none;
