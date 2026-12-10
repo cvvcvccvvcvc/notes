@@ -6,8 +6,10 @@ import {
   FileText,
   FolderKanban,
   History,
+  Moon,
   NotebookPen,
   RotateCcw,
+  Sun,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -218,6 +220,9 @@ function StorageIndicator({
 
 export default function Home() {
   const [view, setView] = useState<View>(viewFromLocation);
+  const [darkTheme, setDarkTheme] = useState(() =>
+    document.documentElement.classList.contains('dark'),
+  );
   const [now, setNow] = useState(() => Date.now());
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const [undo, setUndo] = useState<UndoState>(null);
@@ -242,6 +247,24 @@ export default function Home() {
     synchronize,
     resolveConflict,
   } = useSyncedAppData(todayKey);
+
+  function toggleTheme() {
+    const next = !darkTheme;
+    const root = document.documentElement;
+    root.classList.toggle('dark', next);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute(
+        'content',
+        getComputedStyle(root).getPropertyValue('--background').trim(),
+      );
+    setDarkTheme(next);
+    try {
+      localStorage.setItem('notes-theme', next ? 'dark' : 'light');
+    } catch {
+      // The switch still works for the open page if preferences cannot be stored.
+    }
+  }
 
   function navigate(nextView: View) {
     const nextHash = viewHashes.get(nextView) ?? '';
@@ -1070,6 +1093,18 @@ export default function Home() {
       onProblem={handleStorageProblem}
     />
   );
+  const themeToggle = (
+    <button
+      className="utility-button theme-toggle"
+      type="button"
+      aria-pressed={darkTheme}
+      aria-label="Тёмная тема"
+      onClick={toggleTheme}
+    >
+      {darkTheme ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+      <span>Тёмная тема</span>
+    </button>
+  );
 
   return (
     <div className="app-shell">
@@ -1102,13 +1137,12 @@ export default function Home() {
           <span>Итоги</span>
           {reviewDebtCount > 0 && <strong>{reviewDebtCount}</strong>}
         </button>
+        {themeToggle}
         {storageIndicator}
       </aside>
 
       <header className="mobile-header">
-        <button className="brand" onClick={() => navigate('today')}>
-          <span className="brand-full">notes</span>
-        </button>
+        {themeToggle}
         <div className="mobile-tools">
           {storageIndicator}
           <button

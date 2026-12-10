@@ -1,10 +1,10 @@
 import type { HistoryItem, TaskColor, TaskGroup } from './data';
 
 const legacyTints: Record<TaskColor, string> = {
-  blue: '#edf6fc',
-  yellow: '#fff7dc',
-  purple: '#f4eef9',
-  rose: '#faedef',
+  blue: 'var(--project-blue, #edf6fc)',
+  yellow: 'var(--project-yellow, #fff7dc)',
+  purple: 'var(--project-purple, #f4eef9)',
+  rose: 'var(--project-rose, #faedef)',
 };
 
 type ProjectColor = Pick<TaskGroup, 'color' | 'pastelHue'>;
@@ -12,7 +12,7 @@ type Categorized = { projectId?: string | null; color?: TaskColor };
 
 export function projectTint(project?: ProjectColor) {
   if (project?.pastelHue !== undefined)
-    return `hsl(${project.pastelHue} 68% 92%)`;
+    return `hsl(${project.pastelHue} var(--project-tone, 68% 92%))`;
   return project?.color ? legacyTints[project.color] : undefined;
 }
 
@@ -23,7 +23,7 @@ export function categoryTint(
 ) {
   if (item.projectId === undefined)
     return container ? projectTint(container) : projectTint(item);
-  if (item.projectId === null) return '#fffefb';
+  if (item.projectId === null) return 'var(--card, #fffefb)';
   return projectTint(projects.find((project) => project.id === item.projectId));
 }
 

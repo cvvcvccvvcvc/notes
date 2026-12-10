@@ -27,9 +27,12 @@ void test('project membership supplies a default category and history keeps the 
   const project = data.backlog![0];
   assert.equal(
     categoryTint(project.tasks[0], [project], project),
-    'hsl(200 68% 92%)',
+    'hsl(200 var(--project-tone, 68% 92%))',
   );
-  assert.equal(categoryTint(project.tasks[1], [project], project), '#fffefb');
+  assert.equal(
+    categoryTint(project.tasks[1], [project], project),
+    'var(--card, #fffefb)',
+  );
 
   const moved = takeBacklogTask(data, 'study', 'a', day);
   const finished = finishScheduledTask(moved, {
