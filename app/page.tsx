@@ -37,6 +37,7 @@ import {
   type TaskGroup,
 } from '@/lib/data';
 import { dateKey, shiftedDay } from '@/lib/date-time';
+import { chooseTheme } from '@/lib/theme';
 import type { EditorTextHistory } from '@/lib/editor-text-history';
 import {
   recentDeletions,
@@ -250,20 +251,8 @@ export default function Home() {
 
   function toggleTheme() {
     const next = !darkTheme;
-    const root = document.documentElement;
-    root.classList.toggle('dark', next);
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute(
-        'content',
-        getComputedStyle(root).getPropertyValue('--background').trim(),
-      );
+    chooseTheme(next);
     setDarkTheme(next);
-    try {
-      localStorage.setItem('notes-theme', next ? 'dark' : 'light');
-    } catch {
-      // The switch still works for the open page if preferences cannot be stored.
-    }
   }
 
   function navigate(nextView: View) {
