@@ -2,6 +2,7 @@ const CACHE_PREFIX = 'notes-prototype-';
 const build = new URL(self.location.href).searchParams.get('build') || 'local';
 const CACHE = `${CACHE_PREFIX}${build.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
 const SHELL = ['/', '/manifest.webmanifest', '/apple-touch-icon.png'];
+const NAVIGATION_TIMEOUT_MS = 2_000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -32,6 +33,27 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function cachedShell() {
+  return caches.match('/', { cacheName: CACHE }).catch(() => undefined);
+}
+
+async function navigationResponse(request) {
+  const network = fetch(request);
+  let timeoutId;
+  const fallback = new Promise((resolve) => {
+    timeoutId = setTimeout(resolve, NAVIGATION_TIMEOUT_MS);
+  }).then(cachedShell);
+
+  try {
+    const response = await Promise.race([network, fallback]);
+    return response ?? (await network);
+  } catch {
+    return (await cachedShell()) ?? Response.error();
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -46,19 +68,7 @@ self.addEventListener('fetch', (event) => {
     return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok && new URL(response.url).pathname !== '/login') {
-            const copy = response.clone();
-            void caches.open(CACHE).then((cache) => cache.put('/', copy));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then((match) => match || caches.match('/')),
-        ),
-    );
+    event.respondWith(navigationResponse(request));
     return;
   }
 
